@@ -8,17 +8,21 @@ from typing import Any
 from ..engine.engine import GameEngine, StepResult
 from ..engine.errata import DifficultyConfig, ErrataConfig
 from ..engine.state import GameState
-from .save_manager import PlayerProfile, SaveManager
+from .save_manager import BotStats, PlayerProfile, SaveManager
 
 
 class GameSession:
-    """Manages active game state, autosaves, replay logging, profile W&W, and optional undo."""
+    """Manages active game state, autosaves, replay logging, profile W&W, bot stats, and optional undo."""
 
     def __init__(self, save_dir: Path | None = None) -> None:
         self.engine = GameEngine()
         self.saves = SaveManager(save_dir=save_dir)
         self.profile: PlayerProfile = self.saves.load_profile()
+        self.bot_stats: BotStats = self.saves.load_bot_stats()
         self.state: GameState | None = None
+        self.active_seed: int = 1981
+        self.autoplay_mode: bool = False
+        self.autoplay_strategy: str = "heuristic_v2"
         self._undo_stack: list[dict[str, Any]] = []
         self._outcome_recorded = False
 
@@ -27,9 +31,14 @@ class GameSession:
         seed: int = 1981,
         errata: ErrataConfig | None = None,
         difficulty: DifficultyConfig | None = None,
+        autoplay: bool = False,
+        strategy: str = "heuristic_v2",
     ) -> GameState:
         diff = difficulty or DifficultyConfig()
-        carry = self.profile.next_wit if diff.use_carryover_wit else None
+        carry = self.profile.next_wit if (diff.use_carryover_wit and not autoplay) else None
+        self.active_seed = seed
+        self.autoplay_mode = autoplay
+        self.autoplay_strategy = strategy
         self.state = self.engine.new_game(
             seed=seed,
             errata=errata or ErrataConfig(),
@@ -91,8 +100,20 @@ class GameSession:
 
         if result.state.outcome is not None and not self._outcome_recorded:
             self._outcome_recorded = True
-            self.profile.record_outcome(result.state.outcome, result.state.wit_and_wiles)
-            self.saves.save_profile(self.profile)
+            if self.autoplay_mode:
+                self.bot_stats.record_run(
+                    seed=self.active_seed,
+                    outcome=result.state.outcome,
+                    days=result.state.day,
+                    final_gold=result.state.gold,
+                    final_hex=result.state.current_hex,
+                    reason=result.state.outcome_reason or "",
+                    strategy=self.autoplay_strategy,
+                )
+                self.saves.save_bot_stats(self.bot_stats)
+            else:
+                self.profile.record_outcome(result.state.outcome, result.state.wit_and_wiles)
+                self.saves.save_profile(self.profile)
             if result.state.difficulty.ironman:
                 self.saves.delete_ironman()
 

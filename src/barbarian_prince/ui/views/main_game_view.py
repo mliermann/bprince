@@ -7,6 +7,7 @@ from pathlib import Path
 
 import arcade
 
+from ...app.autoplay import choose_next_command
 from ...app.session import GameSession
 from ...engine.economy import party_load_summary
 from ...engine.state import LogEntry
@@ -54,7 +55,7 @@ class _Btn:
 class MainGameView(arcade.View):
     """Dual Camera2D Arcade 3.x view: world hex map + non-overlapping narrative panel & SFX."""
 
-    def __init__(self, session: GameSession) -> None:
+    def __init__(self, session: GameSession, autoplay: bool = False) -> None:
         super().__init__()
         self.session = session
         self.map_renderer = HexMapRenderer(session.engine.data.hex_map)
@@ -62,6 +63,11 @@ class MainGameView(arcade.View):
         self.world_camera = arcade.Camera2D()
         self.gui_camera = arcade.Camera2D()
         self.world_camera.zoom = 0.85
+
+        self.autoplay = autoplay
+        self._autoplay_speeds = (0.15, 0.45, 1.0)
+        self._speed_idx = 1
+        self._autoplay_timer = 0.0
 
         self.hovered_hex: str | None = None
         self.overlay: str | None = None  # None | "party" | "log" | "rules" | "save" | "license"
@@ -139,6 +145,25 @@ class MainGameView(arcade.View):
             cx, cy = self.world_camera.position
             self.world_camera.position = (cx + dx, cy + dy)
 
+        if self.autoplay and not self.overlay and self.session.state and self.session.state.outcome is None:
+            self._autoplay_timer += delta_time
+            if self._autoplay_timer >= self._autoplay_speeds[self._speed_idx]:
+                self._autoplay_timer = 0.0
+                cmd = choose_next_command(
+                    self.session.state,
+                    self.session.engine.data,
+                    strategy=self.session.autoplay_strategy,
+                )
+                if cmd is None:
+                    self.autoplay = False
+                else:
+                    self._submit_with_sfx(cmd)
+                    self._center_on_prince(snap=True)
+                    if self.session.state and self.session.state.outcome is not None:
+                        self.autoplay = False
+                        suffix = " (Bot stats saved)" if self.session.autoplay_mode else ""
+                        self.status_banner = f"Autoplay finished: {self.session.state.outcome.upper()}{suffix}"
+
     def _build_buttons(self) -> list[_Btn]:
         state = self.session.state
         if not state:
@@ -146,7 +171,7 @@ class MainGameView(arcade.View):
         w, h = self.window.width, self.window.height
         btns: list[_Btn] = []
 
-        # Top bar quick buttons (including SFX mute toggle)
+        # Top bar quick buttons (including Autoplay & SFX mute toggles)
         tb_y = h - theme.TOP_BAR_H + 8
         rx = w - 12
         nav_items = [
@@ -156,15 +181,20 @@ class MainGameView(arcade.View):
             ("Log", "ov:log"),
             ("Party", "ov:party"),
             ("SFX" if self.sound.enabled else "Muted", "toggle_sfx"),
+            ("Pause" if self.autoplay else "Auto", "toggle_autoplay"),
         ]
         for lbl, key in nav_items:
-            bw = 58
-            rx -= bw + 5
-            is_accent = (self.overlay == key.replace("ov:", "")) or (key == "toggle_sfx" and self.sound.enabled)
+            bw = 54
+            rx -= bw + 4
+            is_accent = (
+                (self.overlay == key.replace("ov:", ""))
+                or (key == "toggle_sfx" and self.sound.enabled)
+                or (key == "toggle_autoplay" and self.autoplay)
+            )
             btns.append(_Btn(rx, tb_y, bw, 36, lbl, ("nav", key), accent=is_accent))
         if self.session.can_undo():
-            rx -= 62
-            btns.append(_Btn(rx, tb_y, 56, 36, "Undo", ("nav", "undo")))
+            rx -= 56
+            btns.append(_Btn(rx, tb_y, 52, 36, "Undo", ("nav", "undo")))
 
         # Map corner utility buttons
         btns.append(_Btn(14, 14, 108, 30, "Center Prince", ("map", "center")))
@@ -415,6 +445,15 @@ class MainGameView(arcade.View):
             arcade.draw_lbwh_rectangle_outline(bx, by, bw, 30, theme.GOLD_BRIGHT, 1)
             arcade.draw_text(text, bx + 14, by + 15, theme.PARCHMENT_CARD, 10, bold=True, anchor_y="center")
 
+        # Autoplay live badge
+        if self.autoplay and not self.overlay:
+            spd = self._autoplay_speeds[self._speed_idx]
+            badge_txt = f"AUTO {spd:.2f}s  [B pause • [/] speed]"
+            badge_y = h - theme.TOP_BAR_H - (76 if self.event_headline else 40)
+            arcade.draw_lbwh_rectangle_filled(18, badge_y, 268, 26, theme.CRIMSON)
+            arcade.draw_lbwh_rectangle_outline(18, badge_y, 268, 26, theme.GOLD_BRIGHT, 1)
+            arcade.draw_text(badge_txt, 30, badge_y + 13, theme.PARCHMENT_CARD, 9, bold=True, anchor_y="center")
+
         # Hover Hex Tooltip (bottom left above toolbar)
         if self.hovered_hex and not self.overlay:
             info = self.session.engine.data.hex_map.get(self.hovered_hex)
@@ -564,6 +603,19 @@ class MainGameView(arcade.View):
                 enabled = self.sound.toggle()
                 self.session.profile.sfx_enabled = enabled
                 self.session.saves.save_profile(self.session.profile)
+            elif ident == "toggle_autoplay":
+                if self.session.state and self.session.state.outcome is not None:
+                    self.autoplay = False
+                    return
+                self.autoplay = not self.autoplay
+                self._autoplay_timer = 0.0
+                if self.autoplay:
+                    self.session.autoplay_mode = True
+                    spd = self._autoplay_speeds[self._speed_idx]
+                    self.status_banner = f"Autoplay ON ({spd:.2f}s/step — Bot stats tracked)"
+                else:
+                    self.status_banner = "Autoplay paused"
+                self.sound.play("ui_click")
             elif ident == "close_ov":
                 self.sound.play("page_flip")
                 self.overlay = None
@@ -675,6 +727,16 @@ class MainGameView(arcade.View):
             self.overlay = None
         elif key == arcade.key.M:
             self._dispatch_command("nav", "toggle_sfx")
+        elif key == arcade.key.B:
+            self._dispatch_command("nav", "toggle_autoplay")
+        elif key == arcade.key.BRACKETLEFT:
+            self._speed_idx = max(0, self._speed_idx - 1)
+            self.status_banner = f"Autoplay speed: {self._autoplay_speeds[self._speed_idx]:.2f}s/step"
+            self.sound.play("ui_click")
+        elif key == arcade.key.BRACKETRIGHT:
+            self._speed_idx = min(len(self._autoplay_speeds) - 1, self._speed_idx + 1)
+            self.status_banner = f"Autoplay speed: {self._autoplay_speeds[self._speed_idx]:.2f}s/step"
+            self.sound.play("ui_click")
         elif key == arcade.key.C:
             self.sound.play("ui_click")
             self._center_on_prince(snap=True)

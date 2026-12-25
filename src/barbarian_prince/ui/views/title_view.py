@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import arcade
 
+from ...app.autoplay import STRATEGY_OPTIMIZED
 from ...app.session import GameSession
 from ...engine.errata import DifficultyConfig, ErrataConfig
 from .. import theme
@@ -60,19 +62,20 @@ class TitleView(arcade.View):
                     btns.append(_RectBtn(cx - 260, h * 0.68 - idx * 62, 520, 48, lbl, f"load:{slot['slot']}"))
             return btns
 
-        bw, bh = 320, 48
-        y0 = h * 0.54
+        bw, bh = 320, 44
+        y0 = h * 0.57
         btns.append(_RectBtn(cx - bw / 2, y0, bw, bh, "NEW CAMPAIGN (e001)", "new_game", active=True))
-        btns.append(_RectBtn(cx - bw / 2, y0 - 62, bw, bh, "CONTINUE / LOAD SAVE", "open_load"))
-        btns.append(_RectBtn(cx - bw / 2, y0 - 124, bw, bh, f"Errata: {self.errata_mode}", "toggle_errata"))
+        btns.append(_RectBtn(cx - bw / 2, y0 - 52, bw, bh, "AUTOPLAY WATCH (BOT)", "autoplay_watch"))
+        btns.append(_RectBtn(cx - bw / 2, y0 - 104, bw, bh, "CONTINUE / LOAD SAVE", "open_load"))
+        btns.append(_RectBtn(cx - bw / 2, y0 - 154, bw, 40, f"Errata: {self.errata_mode}", "toggle_errata"))
         next_w = self.session.profile.next_wit
         carry_lbl = f"Carryover W&W: {'ON' if self.use_carryover_wit else 'OFF'}" + (f" (next: {next_w})" if next_w else "")
-        btns.append(_RectBtn(cx - bw / 2, y0 - 178, bw, 40, carry_lbl, "toggle_carryover"))
-        btns.append(_RectBtn(cx - bw / 2, y0 - 226, 102, 40, f"Iron: {'ON' if self.ironman else 'OFF'}", "toggle_ironman"))
-        btns.append(_RectBtn(cx - 51, y0 - 226, 102, 40, f"Undo: {'ON' if self.allow_undo else 'OFF'}", "toggle_undo"))
-        btns.append(_RectBtn(cx + 58, y0 - 226, 102, 40, f"SFX: {'ON' if self.sound.enabled else 'OFF'}", "toggle_sfx"))
-        btns.append(_RectBtn(cx - bw / 2, y0 - 284, bw, 40, "DWARFSTAR LICENSE NOTICE", "open_license"))
-        btns.append(_RectBtn(cx - bw / 2, y0 - 336, bw, 40, "QUIT", "quit"))
+        btns.append(_RectBtn(cx - bw / 2, y0 - 200, bw, 38, carry_lbl, "toggle_carryover"))
+        btns.append(_RectBtn(cx - bw / 2, y0 - 246, 102, 38, f"Iron: {'ON' if self.ironman else 'OFF'}", "toggle_ironman"))
+        btns.append(_RectBtn(cx - 51, y0 - 246, 102, 38, f"Undo: {'ON' if self.allow_undo else 'OFF'}", "toggle_undo"))
+        btns.append(_RectBtn(cx + 58, y0 - 246, 102, 38, f"SFX: {'ON' if self.sound.enabled else 'OFF'}", "toggle_sfx"))
+        btns.append(_RectBtn(cx - bw / 2, y0 - 294, bw, 38, "DWARFSTAR LICENSE NOTICE", "open_license"))
+        btns.append(_RectBtn(cx - bw / 2, y0 - 340, bw, 38, "QUIT", "quit"))
         return btns
 
     def on_draw(self) -> None:
@@ -117,9 +120,23 @@ class TitleView(arcade.View):
             arcade.draw_text(
                 f"Campaign Record — Wins: {self.session.profile.wins}  |  Losses: {self.session.profile.losses}",
                 w * 0.5,
-                h * 0.66,
+                h * 0.675,
                 theme.GOLD_MUTED,
                 13,
+                anchor_x="center",
+            )
+            bs = self.session.bot_stats
+            best_win = f"{bs.best_days_win}d" if bs.best_days_win is not None else "—"
+            bot_line = (
+                f"Autoplay Bot ({bs.strategy_version}) — {bs.wins}W/{bs.losses}L ({bs.win_rate:.1f}%)  |  "
+                f"Avg Gold: {bs.avg_gold:.1f} gp  |  Best Win: {best_win}"
+            )
+            arcade.draw_text(
+                bot_line,
+                w * 0.5,
+                h * 0.642,
+                theme.PARCHMENT,
+                11,
                 anchor_x="center",
             )
             arcade.draw_text(
@@ -193,6 +210,22 @@ class TitleView(arcade.View):
                 )
                 from .main_game_view import MainGameView
                 self.window.show_view(MainGameView(self.session))
+            elif b.action == "autoplay_watch":
+                self.sound.play("event_alert")
+                seed = (int(time.time() * 1000) % 100000) + 1
+                self.session.new_game(
+                    seed=seed,
+                    errata=ErrataConfig(mode=self.errata_mode),  # type: ignore[arg-type]
+                    difficulty=DifficultyConfig(
+                        use_carryover_wit=False,
+                        ironman=False,
+                        allow_undo=True,
+                    ),
+                    autoplay=True,
+                    strategy=STRATEGY_OPTIMIZED,
+                )
+                from .main_game_view import MainGameView
+                self.window.show_view(MainGameView(self.session, autoplay=True))
             elif b.action.startswith("load:"):
                 slot = b.action.split(":", 1)[1]
                 if self.session.load_slot(slot):
