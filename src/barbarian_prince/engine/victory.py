@@ -32,7 +32,22 @@ def build_campaign_summary(state: GameState, outcome_type: str, primary_reason: 
         if "slave" in msg or "enslaved" in msg or "wizard" in msg or "imprisoned" in msg:
             enslaved_count += 1
 
-    enc_summary = ", ".join(f"{k} (x{v})" for k, v in list(encounter_types.items())[:6]) or "None logged"
+    from .data_loader import load_game_data
+    gdata = None
+    try:
+        gdata = load_game_data()
+    except Exception:
+        pass
+
+    enc_items = []
+    for rtype, count in list(encounter_types.items())[:6]:
+        title = gdata.event_title(rtype) if gdata else rtype
+        if title and title != rtype:
+            enc_items.append(f"{rtype} '{title}' (x{count})")
+        else:
+            enc_items.append(f"{rtype} (x{count})")
+    enc_summary = ", ".join(enc_items) or "None logged"
+
     enemy_summary = ", ".join(f"{k} (x{v})" for k, v in enemies_encountered.items()) or "None recorded"
     party_roster = ", ".join(f"{ch.name} (CS {ch.effective_cs}, END {ch.current_endurance}/{ch.effective_endurance})" for ch in state.party) or "None"
 
