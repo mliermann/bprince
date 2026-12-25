@@ -9,6 +9,7 @@ import arcade
 from ...app.session import GameSession
 from ...engine.errata import DifficultyConfig, ErrataConfig
 from .. import theme
+from ..audio import SoundManager
 
 
 class _RectBtn:
@@ -34,6 +35,7 @@ class TitleView(arcade.View):
         self.allow_undo = True
         self.show_license = False
         self.show_load = False
+        self.sound = SoundManager(enabled=session.profile.sfx_enabled)
         self._buttons: list[_RectBtn] = []
         self._license_text = self._load_license_text()
 
@@ -66,8 +68,9 @@ class TitleView(arcade.View):
         next_w = self.session.profile.next_wit
         carry_lbl = f"Carryover W&W: {'ON' if self.use_carryover_wit else 'OFF'}" + (f" (next: {next_w})" if next_w else "")
         btns.append(_RectBtn(cx - bw / 2, y0 - 178, bw, 40, carry_lbl, "toggle_carryover"))
-        btns.append(_RectBtn(cx - bw / 2, y0 - 226, 155, 40, f"Ironman: {'ON' if self.ironman else 'OFF'}", "toggle_ironman"))
-        btns.append(_RectBtn(cx + 5, y0 - 226, 155, 40, f"Undo: {'ON' if self.allow_undo else 'OFF'}", "toggle_undo"))
+        btns.append(_RectBtn(cx - bw / 2, y0 - 226, 102, 40, f"Iron: {'ON' if self.ironman else 'OFF'}", "toggle_ironman"))
+        btns.append(_RectBtn(cx - 51, y0 - 226, 102, 40, f"Undo: {'ON' if self.allow_undo else 'OFF'}", "toggle_undo"))
+        btns.append(_RectBtn(cx + 58, y0 - 226, 102, 40, f"SFX: {'ON' if self.sound.enabled else 'OFF'}", "toggle_sfx"))
         btns.append(_RectBtn(cx - bw / 2, y0 - 284, bw, 40, "DWARFSTAR LICENSE NOTICE", "open_license"))
         btns.append(_RectBtn(cx - bw / 2, y0 - 336, bw, 40, "QUIT", "quit"))
         return btns
@@ -150,24 +153,36 @@ class TitleView(arcade.View):
             if not b.contains(x, y):
                 continue
             if b.action == "close_modal":
+                self.sound.play("page_flip")
                 self.show_license = False
                 self.show_load = False
             elif b.action == "open_license":
+                self.sound.play("page_flip")
                 self.show_license = True
             elif b.action == "open_load":
+                self.sound.play("page_flip")
                 self.show_load = True
             elif b.action == "toggle_errata":
+                self.sound.play("ui_click")
                 self.errata_mode = "strict_print" if self.errata_mode == "community_corrected" else "community_corrected"
             elif b.action == "toggle_carryover":
+                self.sound.play("ui_click")
                 self.use_carryover_wit = not self.use_carryover_wit
             elif b.action == "toggle_ironman":
+                self.sound.play("ui_click")
                 self.ironman = not self.ironman
                 if self.ironman:
                     self.allow_undo = False
             elif b.action == "toggle_undo":
+                self.sound.play("ui_click")
                 if not self.ironman:
                     self.allow_undo = not self.allow_undo
+            elif b.action == "toggle_sfx":
+                enabled = self.sound.toggle()
+                self.session.profile.sfx_enabled = enabled
+                self.session.saves.save_profile(self.session.profile)
             elif b.action == "new_game":
+                self.sound.play("event_alert")
                 self.session.new_game(
                     errata=ErrataConfig(mode=self.errata_mode),  # type: ignore[arg-type]
                     difficulty=DifficultyConfig(
@@ -181,6 +196,7 @@ class TitleView(arcade.View):
             elif b.action.startswith("load:"):
                 slot = b.action.split(":", 1)[1]
                 if self.session.load_slot(slot):
+                    self.sound.play("page_flip")
                     from .main_game_view import MainGameView
                     self.window.show_view(MainGameView(self.session))
             elif b.action == "quit":

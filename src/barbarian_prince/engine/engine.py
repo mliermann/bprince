@@ -32,6 +32,11 @@ class StepResult:
     state: GameState
     prompt: Prompt | None
     day_advanced: bool = False
+    new_logs: list[Any] = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.new_logs is None:
+            self.new_logs = []
 
 
 class GameEngine:
@@ -87,6 +92,7 @@ class GameEngine:
         # Small traveling ration so Day 1 is fair and readable
         state.food = 0
         self._prepare_day_start(state)
+        state.recent_events = list(state.log[-8:])
         return state
 
     def _prepare_day_start(self, state: GameState) -> None:
@@ -197,6 +203,8 @@ class GameEngine:
 
         cmd_type = str(command.get("type", ""))
         day_before = state.day
+        log_before_len = len(state.log)
+        last_log_marker = state.log[-1] if state.log else None
 
         if cmd_type == "action":
             self._handle_daily_action(state, str(command["action_id"]))
@@ -230,7 +238,23 @@ class GameEngine:
                 state.combat.use_shield_of_light = not state.combat.use_shield_of_light
 
         self._pump_state(state)
-        return StepResult(state=state, prompt=state.pending_prompt, day_advanced=(state.day != day_before))
+
+        # Capture exact entries emitted by this command even if log ring-buffer trimmed.
+        marker_idx: int | None = None
+        if last_log_marker is not None:
+            for i in range(len(state.log) - 1, -1, -1):
+                if state.log[i] is last_log_marker:
+                    marker_idx = i
+                    break
+        new_logs = list(state.log[marker_idx + 1 :]) if marker_idx is not None else list(state.log[log_before_len:])
+        state.recent_events = new_logs[-16:]
+
+        return StepResult(
+            state=state,
+            prompt=state.pending_prompt,
+            day_advanced=(state.day != day_before),
+            new_logs=new_logs,
+        )
 
     def _handle_daily_action(self, state: GameState, action_id: str) -> None:
         if action_id.startswith("travel:"):

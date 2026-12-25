@@ -29,6 +29,20 @@ ROAD_COLOR = (176, 136, 92)
 ROAD_BORDER = (92, 66, 38)
 BRIDGE_COLOR = (116, 76, 42)
 HEX_TEXT = (38, 32, 22, 175)
+SLATE_BLUE = (58, 92, 134)
+PARCHMENT_OUTCOME = (221, 206, 171)
+OUTCOME_BORDER = (138, 102, 48)
+
+CATEGORY_COLORS = {
+    "event": (152, 98, 22),
+    "combat": (156, 42, 36),
+    "upkeep": (44, 108, 62),
+    "dice": (96, 76, 56),
+    "errata": (58, 92, 134),
+    "victory": (36, 118, 62),
+    "defeat": (156, 36, 32),
+    "info": (82, 62, 44),
+}
 
 # Terrain fallback colors
 TERRAIN_COLORS = {

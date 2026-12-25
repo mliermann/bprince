@@ -1,19 +1,46 @@
-"""Main gameplay view matching ADR-008 mockup: top status bar, dual Camera2D hex map, docked parchment panel."""
+"""Main gameplay view matching ADR-008 mockup with explicit event cards, recent outcome recap, scrollable chronicle, and procedural SFX."""
 
 from __future__ import annotations
 
+import textwrap
 from pathlib import Path
 
 import arcade
 
 from ...app.session import GameSession
 from ...engine.economy import party_load_summary
+from ...engine.state import LogEntry
 from .. import theme
+from ..audio import SoundManager
 from ..map_renderer import HexMapRenderer
 
 
+def _wrap_lines(text: str, max_chars: int) -> list[str]:
+    """Deterministic paragraph-preserving word wrap for overlap-free Arcade layout."""
+    if max_chars <= 8:
+        max_chars = 8
+    out: list[str] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            out.append("")
+            continue
+        out.extend(textwrap.wrap(line, width=max_chars, break_long_words=True, break_on_hyphens=False))
+    return out
+
+
 class _Btn:
-    def __init__(self, x: float, y: float, w: float, h: float, label: str, cmd: tuple[str, str], enabled: bool = True, accent: bool = False) -> None:
+    def __init__(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        label: str,
+        cmd: tuple[str, str],
+        enabled: bool = True,
+        accent: bool = False,
+    ) -> None:
         self.x, self.y, self.w, self.h = x, y, w, h
         self.label = label
         self.cmd = cmd
@@ -25,12 +52,13 @@ class _Btn:
 
 
 class MainGameView(arcade.View):
-    """Dual Camera2D Arcade 3.x view: world hex map + crisp screen-space HUD & overlays."""
+    """Dual Camera2D Arcade 3.x view: world hex map + non-overlapping narrative panel & SFX."""
 
     def __init__(self, session: GameSession) -> None:
         super().__init__()
         self.session = session
         self.map_renderer = HexMapRenderer(session.engine.data.hex_map)
+        self.sound = SoundManager(enabled=session.profile.sfx_enabled)
         self.world_camera = arcade.Camera2D()
         self.gui_camera = arcade.Camera2D()
         self.world_camera.zoom = 0.85
@@ -38,16 +66,37 @@ class MainGameView(arcade.View):
         self.hovered_hex: str | None = None
         self.overlay: str | None = None  # None | "party" | "log" | "rules" | "save" | "license"
         self.status_banner: str | None = None
+        self.event_headline: tuple[str, str] | None = None  # (category, text)
+        self.panel_scroll = 0
+        self.log_scroll = 0
         self._panning = False
         self._last_mouse = (0.0, 0.0)
         self._keys_held: set[int] = set()
         self._buttons: list[_Btn] = []
+        self._log_box_rect: tuple[float, float, float, float] | None = None
         self._license_text = self._load_license()
+        self._refresh_headline_from_recent()
         self._center_on_prince(snap=True)
 
     def _load_license(self) -> str:
         p = Path(__file__).resolve().parents[4] / "docs" / "DWARFSTAR_AGREEMENT.txt"
         return p.read_text(encoding="utf-8") if p.exists() else "Dwarfstar Distribution Agreement"
+
+    def _refresh_headline_from_recent(self) -> None:
+        state = self.session.state
+        if not state or not state.recent_events:
+            self.event_headline = None
+            return
+        priority = {"victory": 6, "defeat": 6, "combat": 5, "event": 4, "errata": 3, "upkeep": 2, "info": 1, "dice": 0}
+        best = max(state.recent_events, key=lambda e: priority.get(e.category, 0))
+        if best.category == "dice":
+            self.event_headline = None
+            return
+        prefix = f"[{best.ref_id}] " if best.ref_id else ""
+        msg = best.message
+        if len(msg) > 96:
+            msg = msg[:93] + "..."
+        self.event_headline = (best.category, f"{prefix}{msg}")
 
     def _map_viewport_width(self) -> float:
         return self.window.width * (1.0 - theme.PANEL_RATIO)
@@ -56,10 +105,21 @@ class MainGameView(arcade.View):
         if not self.session.state:
             return
         px, py = self.map_renderer.world_center_of(self.session.state.current_hex)
-        # Offset slightly right so Prince centers inside left 62% map viewport
         offset_x = (self.window.width * theme.PANEL_RATIO * 0.5) / max(0.25, self.world_camera.zoom)
         target = (px + offset_x, py)
         self.world_camera.position = target if snap else arcade.math.lerp_2d(self.world_camera.position, target, 0.14)
+
+    def _upper_card_geom(self, w: float, h: float) -> tuple[float, float, float, float]:
+        panel_x = self._map_viewport_width()
+        panel_w = w - panel_x
+        card_x = panel_x + 14
+        card_w = panel_w - 28
+        avail_h = h - theme.TOP_BAR_H
+        # Give the upper narrative/outcome/buttons card generous height (72%)
+        card_h = max(410.0, avail_h * 0.72)
+        card_top = avail_h - 10
+        card_y = card_top - card_h
+        return card_x, card_y, card_w, card_h
 
     def on_show_view(self) -> None:
         arcade.set_background_color(theme.BG_VOID)
@@ -86,22 +146,31 @@ class MainGameView(arcade.View):
         w, h = self.window.width, self.window.height
         btns: list[_Btn] = []
 
-        # Top bar quick buttons
+        # Top bar quick buttons (including SFX mute toggle)
         tb_y = h - theme.TOP_BAR_H + 8
         rx = w - 12
-        for lbl, key in [("Menu", "title"), ("Save", "ov:save"), ("Rules", "ov:rules"), ("Log", "ov:log"), ("Party", "ov:party")]:
-            bw = 64
-            rx -= bw + 6
-            btns.append(_Btn(rx, tb_y, bw, 36, lbl, ("nav", key), accent=(self.overlay == key.replace("ov:", ""))))
+        nav_items = [
+            ("Menu", "title"),
+            ("Save", "ov:save"),
+            ("Rules", "ov:rules"),
+            ("Log", "ov:log"),
+            ("Party", "ov:party"),
+            ("SFX" if self.sound.enabled else "Muted", "toggle_sfx"),
+        ]
+        for lbl, key in nav_items:
+            bw = 58
+            rx -= bw + 5
+            is_accent = (self.overlay == key.replace("ov:", "")) or (key == "toggle_sfx" and self.sound.enabled)
+            btns.append(_Btn(rx, tb_y, bw, 36, lbl, ("nav", key), accent=is_accent))
         if self.session.can_undo():
-            rx -= 68
-            btns.append(_Btn(rx, tb_y, 62, 36, "Undo", ("nav", "undo")))
+            rx -= 62
+            btns.append(_Btn(rx, tb_y, 56, 36, "Undo", ("nav", "undo")))
 
         # Map corner utility buttons
         btns.append(_Btn(14, 14, 108, 30, "Center Prince", ("map", "center")))
-        btns.append(_Btn(128, 14, 72, 30, "IDs", ("map", "toggle_ids"), accent=self.map_renderer.show_hex_ids))
-        btns.append(_Btn(206, 14, 72, 30, "Rivers", ("map", "toggle_rivers"), accent=self.map_renderer.show_rivers))
-        btns.append(_Btn(284, 14, 72, 30, "Roads", ("map", "toggle_roads"), accent=self.map_renderer.show_roads))
+        btns.append(_Btn(128, 14, 68, 30, "IDs", ("map", "toggle_ids"), accent=self.map_renderer.show_hex_ids))
+        btns.append(_Btn(202, 14, 70, 30, "Rivers", ("map", "toggle_rivers"), accent=self.map_renderer.show_rivers))
+        btns.append(_Btn(278, 14, 70, 30, "Roads", ("map", "toggle_roads"), accent=self.map_renderer.show_roads))
 
         if self.overlay:
             btns.append(_Btn(w * 0.5 - 80, 62, 160, 40, "CLOSE (Esc)", ("nav", "close_ov")))
@@ -111,20 +180,160 @@ class MainGameView(arcade.View):
                 btns.append(_Btn(w * 0.5 - 170, h * 0.62 - 3 * 58, 340, 44, "View Dwarfstar Agreement", ("nav", "ov:license")))
             return btns
 
-        # Right panel options for active prompt
+        # Action / Choice buttons anchored cleanly to the BOTTOM of the upper card (zero overlap!)
         prompt = state.pending_prompt
         if prompt:
-            panel_x = self._map_viewport_width()
-            panel_w = w - panel_x
-            bx = panel_x + 22
-            bw = panel_w - 44
-            by = h - theme.TOP_BAR_H - 350
-            for idx, opt in enumerate(prompt.options[:7]):
-                btns.append(_Btn(bx, by - idx * 38, bw, 32, f"{idx+1}. {opt.label}", (prompt.kind, opt.id), enabled=opt.enabled, accent=(idx == 0 and prompt.kind == "combat")))
+            card_x, card_y, card_w, _card_h = self._upper_card_geom(w, h)
+            bx = card_x + 14
+            bw = card_w - 28
+            visible_opts = prompt.options[:7]
             if prompt.kind == "end_game":
-                btns.append(_Btn(bx, h * 0.42, bw, 46, "Return to Title", ("nav", "title"), accent=True))
+                btns.append(_Btn(bx, card_y + 16, bw, 42, "Return to Title", ("nav", "title"), accent=True))
+            else:
+                btn_h = 30
+                gap = 5
+                top_btn_idx = len(visible_opts) - 1
+                for idx, opt in enumerate(visible_opts):
+                    by = card_y + 12 + (top_btn_idx - idx) * (btn_h + gap)
+                    label = f"{idx + 1}. {opt.label}"
+                    max_lbl = max(24, int(bw / 7.2))
+                    if len(label) > max_lbl:
+                        label = label[: max_lbl - 3] + "..."
+                    btns.append(
+                        _Btn(
+                            bx,
+                            by,
+                            bw,
+                            btn_h,
+                            label,
+                            (prompt.kind, opt.id),
+                            enabled=opt.enabled,
+                            accent=(idx == 0 and prompt.kind == "combat"),
+                        )
+                    )
 
         return btns
+
+    def _draw_upper_card(self, w: float, h: float) -> None:
+        state = self.session.state
+        assert state is not None
+        card_x, card_y, card_w, card_h = self._upper_card_geom(w, h)
+        card_top = card_y + card_h
+
+        arcade.draw_lbwh_rectangle_filled(card_x, card_y, card_w, card_h, theme.PARCHMENT)
+        arcade.draw_lbwh_rectangle_outline(card_x, card_y, card_w, card_h, theme.GOLD_MUTED, 2)
+
+        prompt = state.pending_prompt
+        # Reserve exact vertical band at bottom for option buttons
+        opt_count = len(prompt.options[:7]) if prompt else 0
+        if prompt and prompt.kind == "end_game":
+            buttons_zone_h = 66.0
+        elif opt_count > 0:
+            buttons_zone_h = 12.0 + opt_count * 35.0 + 6.0
+        else:
+            buttons_zone_h = 12.0
+
+        text_floor_y = card_y + buttons_zone_h
+        if opt_count > 0 or (prompt and prompt.kind == "end_game"):
+            arcade.draw_line(card_x + 12, text_floor_y + 2, card_x + card_w - 12, text_floor_y + 2, theme.GOLD_MUTED, 1)
+
+        cursor_y = card_top - 12
+        inner_x = card_x + 14
+        inner_w = card_w - 28
+        chars_per_line = max(28, int(inner_w / 6.7))
+
+        # 1. Prompt Title + Reference Badge
+        if prompt:
+            ref_badge = f"[{prompt.ref_id}]" if prompt.ref_id else f"[{prompt.kind.upper()}]"
+            badge_w = max(56.0, len(ref_badge) * 7.6 + 14)
+            badge_color = theme.CATEGORY_COLORS.get(
+                "combat" if prompt.kind == "combat" else ("victory" if state.outcome == "victory" else ("defeat" if state.outcome == "defeat" else "event")),
+                theme.WALNUT_MID,
+            )
+            arcade.draw_lbwh_rectangle_filled(card_x + card_w - 14 - badge_w, cursor_y - 22, badge_w, 22, badge_color)
+            arcade.draw_text(
+                ref_badge,
+                card_x + card_w - 14 - badge_w * 0.5,
+                cursor_y - 11,
+                theme.PARCHMENT_CARD,
+                9,
+                bold=True,
+                anchor_x="center",
+                anchor_y="center",
+            )
+            title_lines = _wrap_lines(prompt.title, max(20, int((inner_w - badge_w - 10) / 8.0)))[:2]
+            for tl in title_lines:
+                arcade.draw_text(tl, inner_x, cursor_y, theme.INK_DARK, 14, bold=True, anchor_y="top")
+                cursor_y -= 20
+            cursor_y -= 4
+            arcade.draw_line(inner_x, cursor_y, card_x + card_w - 14, cursor_y, theme.GOLD_MUTED, 1)
+            cursor_y -= 8
+
+        # 2. Build flowing vertical lines inside [text_floor_y + 8 .. cursor_y]
+        content_h = max(40.0, cursor_y - (text_floor_y + 8))
+        line_h = 16.0
+        max_visible = max(3, int(content_h // line_h))
+
+        # Collect styled rows: (text, color, bold, bar_color | None, section_bg | None)
+        rows: list[tuple[str, tuple[int, int, int], bool, tuple[int, int, int] | None]] = []
+
+        if prompt and prompt.text.strip():
+            for ln in _wrap_lines(prompt.text.strip(), chars_per_line):
+                rows.append((ln, theme.INK_DARK, False, None))
+
+        # 3. Explicit "WHAT JUST HAPPENED" section right below prompt text
+        recent_entries: list[LogEntry] = state.recent_events or []
+        narrative_recent = [e for e in recent_entries if e.category != "dice"]
+        if not narrative_recent and state.log:
+            narrative_recent = [e for e in state.log[-4:] if e.category != "dice"]
+
+        if narrative_recent or state.last_rolls:
+            if rows:
+                rows.append(("", theme.INK_MUTED, False, None))
+            rows.append(("WHAT JUST HAPPENED:", theme.WALNUT_DARK, True, theme.GOLD_MUTED))
+            for entry in narrative_recent[-7:]:
+                prefix = f"[{entry.ref_id}] " if entry.ref_id else ""
+                accent = theme.CATEGORY_COLORS.get(entry.category, theme.INK_MUTED)
+                wrapped = _wrap_lines(f"{prefix}{entry.message}", chars_per_line - 2)
+                for w_line in wrapped:
+                    rows.append((w_line, theme.INK_DARK if entry.category != "errata" else theme.SLATE_BLUE, entry.category in ("combat", "victory", "defeat"), accent))
+            if state.last_rolls:
+                last = state.last_rolls[-1]
+                dice_str = " ".join(f"[{d}]" for d in last.dice)
+                mod_str = f"{last.modifier:+d}" if last.modifier else ""
+                roll_txt = f"Latest Roll: {dice_str}{mod_str} = {last.total} ({last.reason})"
+                for w_line in _wrap_lines(roll_txt, chars_per_line - 2):
+                    rows.append((w_line, theme.INK_MUTED, True, theme.CATEGORY_COLORS["dice"]))
+
+        max_scroll = max(0, len(rows) - max_visible)
+        self.panel_scroll = max(0, min(self.panel_scroll, max_scroll))
+        slice_rows = rows[self.panel_scroll : self.panel_scroll + max_visible]
+
+        # Draw soft parchment backdrop specifically behind the "WHAT JUST HAPPENED" block
+        yy = cursor_y
+        in_outcome = False
+        for txt, color, is_bold, bar_color in slice_rows:
+            if txt == "WHAT JUST HAPPENED:":
+                in_outcome = True
+            if in_outcome:
+                arcade.draw_lbwh_rectangle_filled(inner_x - 4, yy - line_h + 1, inner_w + 8, line_h, theme.PARCHMENT_OUTCOME)
+            if bar_color is not None:
+                arcade.draw_lbwh_rectangle_filled(inner_x - 4, yy - line_h + 2, 3, line_h - 2, bar_color)
+            if txt:
+                arcade.draw_text(
+                    txt,
+                    inner_x + (5 if bar_color is not None else 0),
+                    yy - 1,
+                    color,
+                    10 if in_outcome and txt != "WHAT JUST HAPPENED:" else 11,
+                    bold=is_bold,
+                    anchor_y="top",
+                )
+            yy -= line_h
+
+        if max_scroll > 0:
+            hint = f"Scroll panel ({self.panel_scroll + 1}-{min(len(rows), self.panel_scroll + max_visible)}/{len(rows)})"
+            arcade.draw_text(hint, card_x + card_w - 14, text_floor_y + 10, theme.INK_MUTED, 8, anchor_x="right", anchor_y="bottom")
 
     def on_draw(self) -> None:
         self.clear()
@@ -148,50 +357,21 @@ class MainGameView(arcade.View):
         arcade.draw_lbwh_rectangle_filled(panel_x, 0, panel_w, h - theme.TOP_BAR_H, theme.WALNUT_DARK)
         arcade.draw_line(panel_x, 0, panel_x, h - theme.TOP_BAR_H, theme.GOLD_BRIGHT, 3)
 
-        # Upper parchment event/action card
-        card_x, card_w = panel_x + 14, panel_w - 28
-        card_top = h - theme.TOP_BAR_H - 14
-        card_h = max(360, (h - theme.TOP_BAR_H) * 0.64)
-        card_y = card_top - card_h
-        arcade.draw_lbwh_rectangle_filled(card_x, card_y, card_w, card_h, theme.PARCHMENT)
-        arcade.draw_lbwh_rectangle_outline(card_x, card_y, card_w, card_h, theme.GOLD_MUTED, 2)
+        # Upper parchment event/action/outcome card
+        self._draw_upper_card(w, h)
 
-        prompt = state.pending_prompt
-        if prompt:
-            arcade.draw_text(prompt.title, card_x + 14, card_top - 26, theme.INK_DARK, 15, bold=True, width=int(card_w - 28))
-            arcade.draw_line(card_x + 14, card_top - 36, card_x + card_w - 14, card_top - 36, theme.GOLD_MUTED, 1)
-            arcade.draw_text(
-                prompt.text,
-                card_x + 14,
-                card_top - 48,
-                theme.INK_DARK,
-                11,
-                width=int(card_w - 28),
-                multiline=True,
-                anchor_y="top",
-            )
-
-        # Latest dice roll widget
-        if state.last_rolls:
-            last = state.last_rolls[-1]
-            dy = card_y + card_h - 148
-            arcade.draw_lbwh_rectangle_filled(card_x + 12, dy, card_w - 24, 42, theme.PARCHMENT_DARK)
-            arcade.draw_lbwh_rectangle_outline(card_x + 12, dy, card_w - 24, 42, theme.WALNUT_LIGHT, 1)
-            dice_str = "  ".join(f"[{d}]" for d in last.dice)
-            mod_str = f" {last.modifier:+d}" if last.modifier else ""
-            arcade.draw_text(f"Dice: {dice_str}{mod_str}  =  {last.total}   ({last.reason})", card_x + 22, dy + 21, theme.INK_DARK, 11, bold=True, anchor_y="center")
-
-        # Lower right split: Party Roster | Event Log
-        low_h = card_y - 20
-        if low_h > 90:
+        # Lower right split: Party Roster | Wrapped Chronicle Log
+        card_x, card_y, _card_w, _card_h = self._upper_card_geom(w, h)
+        low_h = card_y - 18
+        if low_h > 70:
             half_w = (panel_w - 36) * 0.5
             # Party box
             arcade.draw_lbwh_rectangle_filled(card_x, 12, half_w, low_h, theme.PARCHMENT_CARD)
             arcade.draw_lbwh_rectangle_outline(card_x, 12, half_w, low_h, theme.GOLD_MUTED, 1)
-            arcade.draw_text(f"PARTY ({len(state.party)})", card_x + 10, low_h - 8, theme.INK_DARK, 11, bold=True)
+            arcade.draw_text(f"PARTY ({len(state.party)})", card_x + 10, 12 + low_h - 16, theme.INK_DARK, 10, bold=True)
             for idx, ch in enumerate(state.party[:6]):
-                yy = low_h - 28 - idx * 24
-                if yy < 22:
+                yy = 12 + low_h - 34 - idx * 21
+                if yy < 20:
                     break
                 tag = " (G)" if ch.is_guide else (" (L)" if ch.is_true_love else "")
                 arcade.draw_text(
@@ -199,21 +379,41 @@ class MainGameView(arcade.View):
                     card_x + 10,
                     yy,
                     theme.CRIMSON if ch.is_seriously_wounded(state.errata.serious_wound_ceil) else theme.INK_DARK,
-                    10,
+                    9,
                 )
-            # Log box
+
+            # Chronicle Log preview box (wrapped multi-line, click to open full Log)
             lx = card_x + half_w + 8
+            self._log_box_rect = (lx, 12, half_w, low_h)
             arcade.draw_lbwh_rectangle_filled(lx, 12, half_w, low_h, theme.PARCHMENT_CARD)
             arcade.draw_lbwh_rectangle_outline(lx, 12, half_w, low_h, theme.GOLD_MUTED, 1)
-            arcade.draw_text("CHRONICLE LOG", lx + 10, low_h - 8, theme.INK_DARK, 11, bold=True)
-            for idx, entry in enumerate(reversed(state.log[-10:])):
-                yy = low_h - 28 - idx * 20
-                if yy < 20:
+            arcade.draw_text("LOG (Click / L for all)", lx + 10, 12 + low_h - 16, theme.INK_DARK, 10, bold=True)
+            max_chars = max(18, int((half_w - 22) / 5.7))
+            ly = 12 + low_h - 30
+            for entry in reversed(state.log[-10:]):
+                if ly < 22:
                     break
-                msg = f"D{entry.day}: {entry.message}"
-                if len(msg) > 40:
-                    msg = msg[:37] + "..."
-                arcade.draw_text(msg, lx + 8, yy, theme.INK_MUTED, 9)
+                color = theme.CATEGORY_COLORS.get(entry.category, theme.INK_MUTED)
+                lines = _wrap_lines(f"D{entry.day}: {entry.message}", max_chars)[:2]
+                arcade.draw_lbwh_rectangle_filled(lx + 6, ly - 10, 3, 10, color)
+                for seg in lines:
+                    if ly < 20:
+                        break
+                    arcade.draw_text(seg, lx + 13, ly, theme.INK_DARK if entry.category != "dice" else theme.INK_MUTED, 8, anchor_y="top")
+                    ly -= 12
+                ly -= 3
+
+        # Map Headline Event Banner (explicitly flags the latest major event over the map)
+        if self.event_headline and not self.overlay:
+            cat, text = self.event_headline
+            bar_color = theme.CATEGORY_COLORS.get(cat, theme.WALNUT_MID)
+            bw = min(panel_x - 36, max(320.0, len(text) * 7.2 + 44))
+            bx = 18
+            by = h - theme.TOP_BAR_H - 40
+            arcade.draw_lbwh_rectangle_filled(bx, by, bw, 30, theme.WALNUT_DARK)
+            arcade.draw_lbwh_rectangle_filled(bx, by, 6, 30, bar_color)
+            arcade.draw_lbwh_rectangle_outline(bx, by, bw, 30, theme.GOLD_BRIGHT, 1)
+            arcade.draw_text(text, bx + 14, by + 15, theme.PARCHMENT_CARD, 10, bold=True, anchor_y="center")
 
         # Hover Hex Tooltip (bottom left above toolbar)
         if self.hovered_hex and not self.overlay:
@@ -234,10 +434,10 @@ class MainGameView(arcade.View):
         used_load, max_load = party_load_summary(state)
         hud_text = (
             f"DAY {state.day}/{state.max_days} | WK {state.week}/10   •   "
-            f"GOLD: {state.gold:g}/500   •   FOOD: {state.food} (LOAD {used_load}/{max_load})   •   "
-            f"{p.name.upper()}  CS {p.effective_cs}  END {p.current_endurance}/{p.effective_endurance}  W&W {state.effective_wit()}"
+            f"GOLD: {state.gold:g}/500   •   FOOD: {state.food} ({used_load}/{max_load})   •   "
+            f"{p.name.upper()} CS {p.effective_cs} END {p.current_endurance}/{p.effective_endurance} W&W {state.effective_wit()}"
         )
-        arcade.draw_text(hud_text, 16, h - theme.TOP_BAR_H * 0.5, theme.PARCHMENT_CARD, 12, bold=True, anchor_y="center")
+        arcade.draw_text(hud_text, 16, h - theme.TOP_BAR_H * 0.5, theme.PARCHMENT_CARD, 11, bold=True, anchor_y="center")
 
         # Modal Overlay
         if self.overlay:
@@ -256,11 +456,11 @@ class MainGameView(arcade.View):
                 fg = theme.PARCHMENT_CARD
             arcade.draw_lbwh_rectangle_filled(b.x, b.y, b.w, b.h, bg)
             arcade.draw_lbwh_rectangle_outline(b.x, b.y, b.w, b.h, theme.GOLD_BRIGHT if b.enabled else theme.WALNUT_LIGHT, 1)
-            arcade.draw_text(b.label, b.x + b.w * 0.5, b.y + b.h * 0.5, fg, 11, bold=b.accent, anchor_x="center", anchor_y="center")
+            arcade.draw_text(b.label, b.x + b.w * 0.5, b.y + b.h * 0.5, fg, 10, bold=b.accent, anchor_x="center", anchor_y="center")
 
         if self.status_banner:
-            arcade.draw_lbwh_rectangle_filled(panel_x * 0.5 - 150, h - theme.TOP_BAR_H - 42, 300, 30, theme.EMERALD)
-            arcade.draw_text(self.status_banner, panel_x * 0.5, h - theme.TOP_BAR_H - 27, theme.PARCHMENT_CARD, 11, anchor_x="center", anchor_y="center")
+            arcade.draw_lbwh_rectangle_filled(panel_x * 0.5 - 150, h - theme.TOP_BAR_H - 78, 300, 30, theme.EMERALD)
+            arcade.draw_text(self.status_banner, panel_x * 0.5, h - theme.TOP_BAR_H - 63, theme.PARCHMENT_CARD, 11, anchor_x="center", anchor_y="center")
 
     def _draw_overlay(self, w: float, h: float) -> None:
         state = self.session.state
@@ -280,9 +480,24 @@ class MainGameView(arcade.View):
                 lines.append(f"• {ch.name}: CS {ch.effective_cs} | END {ch.current_endurance}/{ch.effective_endurance} (P:{ch.poison_wounds}) | Wage {ch.daily_wage:g}gp | {items}")
             arcade.draw_text("\n".join(lines), mx + 28, my + mh - 70, theme.INK_DARK, 12, width=int(mw - 56), multiline=True, anchor_y="top")
         elif self.overlay == "log":
-            arcade.draw_text("Campaign Chronicle", w * 0.5, my + mh - 32, theme.INK_DARK, 20, bold=True, anchor_x="center")
-            text = "\n".join(f"[Day {e.day}] {e.message}" for e in reversed(state.log[-28:]))
-            arcade.draw_text(text, mx + 24, my + mh - 68, theme.INK_DARK, 10, width=int(mw - 48), multiline=True, anchor_y="top")
+            arcade.draw_text("Campaign Chronicle (Scroll with mouse wheel)", w * 0.5, my + mh - 32, theme.INK_DARK, 18, bold=True, anchor_x="center")
+            max_chars = max(50, int((mw - 70) / 6.3))
+            rows: list[tuple[str, tuple[int, int, int]]] = []
+            for e in reversed(state.log):
+                color = theme.CATEGORY_COLORS.get(e.category, theme.INK_DARK)
+                tag = f"[D{e.day} | {e.ref_id}] " if e.ref_id else f"[D{e.day}] "
+                for seg in _wrap_lines(tag + e.message, max_chars):
+                    rows.append((seg, color))
+            line_h = 16.0
+            vis = max(8, int((mh - 92) // line_h))
+            max_scroll = max(0, len(rows) - vis)
+            self.log_scroll = max(0, min(self.log_scroll, max_scroll))
+            yy = my + mh - 68
+            for seg, color in rows[self.log_scroll : self.log_scroll + vis]:
+                arcade.draw_lbwh_rectangle_filled(mx + 18, yy - 12, 4, 12, color)
+                arcade.draw_text(seg, mx + 28, yy, theme.INK_DARK if color != theme.CATEGORY_COLORS["dice"] else theme.INK_MUTED, 10, anchor_y="top")
+                yy -= line_h
+            arcade.draw_text(f"Showing {self.log_scroll + 1}-{min(len(rows), self.log_scroll + vis)} of {len(rows)} lines", mx + mw - 24, my + 16, theme.INK_MUTED, 9, anchor_x="right")
         elif self.overlay == "rules":
             arcade.draw_text("Quick-Reference Tables (r206, r207, r220c)", w * 0.5, my + mh - 32, theme.INK_DARK, 20, bold=True, anchor_x="center")
             ref = (
@@ -305,21 +520,61 @@ class MainGameView(arcade.View):
             arcade.draw_text("Dwarfstar Distribution Agreement", w * 0.5, my + mh - 32, theme.INK_DARK, 18, bold=True, anchor_x="center")
             arcade.draw_text(self._license_text, mx + 24, my + mh - 66, theme.INK_DARK, 11, width=int(mw - 48), multiline=True, anchor_y="top")
 
+    def _submit_with_sfx(self, command: dict) -> None:
+        state = self.session.state
+        if not state:
+            return
+        prev_phase = state.phase
+        prev_hex = state.current_hex
+        prev_gold = state.gold
+        prev_wounds = sum(c.total_wounds for c in state.party)
+
+        res = self.session.submit(command)
+        self.panel_scroll = 0
+        self.log_scroll = 0
+        self._refresh_headline_from_recent()
+
+        after = res.state
+        self.sound.play_for_step(
+            new_logs=res.new_logs,
+            prev_phase=prev_phase,
+            next_phase=after.phase,
+            prev_hex=prev_hex,
+            next_hex=after.current_hex,
+            outcome=after.outcome,
+            prev_gold=prev_gold,
+            next_gold=after.gold,
+            prev_wounds=prev_wounds,
+            next_wounds=sum(c.total_wounds for c in after.party),
+        )
+
     def _dispatch_command(self, kind: str, ident: str) -> None:
         self.status_banner = None
         if kind == "nav":
             if ident == "title":
+                self.sound.play("page_flip")
                 from .title_view import TitleView
                 self.window.show_view(TitleView(self.session))
             elif ident == "undo":
-                self.session.undo()
+                if self.session.undo():
+                    self.sound.play("page_flip")
+                    self.panel_scroll = 0
+                    self._refresh_headline_from_recent()
+            elif ident == "toggle_sfx":
+                enabled = self.sound.toggle()
+                self.session.profile.sfx_enabled = enabled
+                self.session.saves.save_profile(self.session.profile)
             elif ident == "close_ov":
+                self.sound.play("page_flip")
                 self.overlay = None
             elif ident.startswith("ov:"):
                 target = ident.split(":", 1)[1]
                 self.overlay = None if self.overlay == target else target
+                self.log_scroll = 0
+                self.sound.play("page_flip")
             return
         if kind == "map":
+            self.sound.play("ui_click")
             if ident == "center":
                 self._center_on_prince(snap=True)
             elif ident == "toggle_ids":
@@ -331,24 +586,25 @@ class MainGameView(arcade.View):
             return
         if kind == "save_slot":
             path = self.session.save_manual(int(ident))
+            self.sound.play("save" if path else "warning")
             self.status_banner = f"Saved to {path.name}" if path else "Save failed"
             self.overlay = None
             return
 
         if kind == "action":
-            self.session.submit({"type": "action", "action_id": ident})
+            self._submit_with_sfx({"type": "action", "action_id": ident})
         elif kind == "hex_select":
             if ident == "stop":
-                self.session.submit({"type": "stop_travel"})
+                self._submit_with_sfx({"type": "stop_travel"})
             else:
-                self.session.submit({"type": "move_hex", "hex_id": ident})
+                self._submit_with_sfx({"type": "move_hex", "hex_id": ident})
                 self._center_on_prince(snap=True)
         elif kind == "choice":
-            self.session.submit({"type": "event_choice", "choice_id": ident})
+            self._submit_with_sfx({"type": "event_choice", "choice_id": ident})
         elif kind == "combat":
-            self.session.submit({"type": "combat", "choice_id": ident})
+            self._submit_with_sfx({"type": "combat", "choice_id": ident})
         elif kind == "upkeep":
-            self.session.submit({"type": "upkeep", "choice_id": ident})
+            self._submit_with_sfx({"type": "upkeep", "choice_id": ident})
 
     def on_mouse_motion(self, x: float, y: float, dx: float, dy: float) -> None:
         if self._panning:
@@ -373,6 +629,13 @@ class MainGameView(arcade.View):
                 self._dispatch_command(b.cmd[0], b.cmd[1])
                 return
 
+        # Clicking the bottom-right Log preview opens the full scrollable Chronicle
+        if not self.overlay and self._log_box_rect:
+            lx, ly, lw, lh = self._log_box_rect
+            if lx <= x <= lx + lw and ly <= y <= ly + lh:
+                self._dispatch_command("nav", "ov:log")
+                return
+
         # Direct hex click during travel selection
         state = self.session.state
         if (
@@ -393,24 +656,40 @@ class MainGameView(arcade.View):
             self._panning = False
 
     def on_mouse_scroll(self, x: float, y: float, scroll_x: float, scroll_y: float) -> None:
-        if x < self._map_viewport_width():
+        step = -2 if scroll_y > 0 else 2
+        if self.overlay == "log":
+            self.log_scroll = max(0, self.log_scroll + step)
+            return
+        if x >= self._map_viewport_width() and not self.overlay:
+            self.panel_scroll = max(0, self.panel_scroll + step)
+            return
+        if x < self._map_viewport_width() and not self.overlay:
             factor = 1.12 if scroll_y > 0 else 0.89
             self.world_camera.zoom = max(0.45, min(2.2, self.world_camera.zoom * factor))
 
     def on_key_press(self, key: int, modifiers: int) -> None:
         self._keys_held.add(key)
         if key == arcade.key.ESCAPE:
+            if self.overlay:
+                self.sound.play("page_flip")
             self.overlay = None
+        elif key == arcade.key.M:
+            self._dispatch_command("nav", "toggle_sfx")
         elif key == arcade.key.C:
+            self.sound.play("ui_click")
             self._center_on_prince(snap=True)
         elif key == arcade.key.P:
             self.overlay = None if self.overlay == "party" else "party"
+            self.sound.play("page_flip")
         elif key == arcade.key.L:
             self.overlay = None if self.overlay == "log" else "log"
+            self.log_scroll = 0
+            self.sound.play("page_flip")
         elif key == arcade.key.SLASH and (modifiers & arcade.key.MOD_SHIFT):
             self.overlay = None if self.overlay == "rules" else "rules"
+            self.sound.play("page_flip")
         elif key == arcade.key.U and self.session.can_undo():
-            self.session.undo()
+            self._dispatch_command("nav", "undo")
         elif key == arcade.key.S and (modifiers & arcade.key.MOD_CTRL):
             self._dispatch_command("save_slot", "1")
         elif arcade.key.KEY_1 <= key <= arcade.key.KEY_7 and not self.overlay:

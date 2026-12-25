@@ -442,6 +442,7 @@ class GameState:
     after_action_checked: bool = False
     pending_prompt: Prompt | None = None
     last_rolls: list[RollRecord] = field(default_factory=list)
+    recent_events: list[LogEntry] = field(default_factory=list)
     log: list[LogEntry] = field(default_factory=list)
 
     # Outcome
@@ -578,6 +579,7 @@ class GameState:
             "post_upkeep_pending": self.post_upkeep_pending,
             "after_action_checked": self.after_action_checked,
             "last_rolls": [r.to_dict() for r in self.last_rolls],
+            "recent_events": [e.to_dict() for e in self.recent_events],
             "log": [e.to_dict() for e in self.log],
             "outcome": self.outcome,
             "outcome_reason": self.outcome_reason,
@@ -650,6 +652,7 @@ class GameState:
             post_upkeep_pending=bool(data.get("post_upkeep_pending", False)),
             after_action_checked=bool(data.get("after_action_checked", False)),
             last_rolls=[RollRecord.from_dict(r) for r in data.get("last_rolls", [])],
+            recent_events=[LogEntry.from_dict(e) for e in data.get("recent_events", [])],
             log=[LogEntry.from_dict(e) for e in data.get("log", [])],
             outcome=data.get("outcome"),
             outcome_reason=data.get("outcome_reason"),

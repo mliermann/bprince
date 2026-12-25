@@ -30,6 +30,7 @@ class PlayerProfile:
     next_wit: int | None = None
     wins: int = 0
     losses: int = 0
+    sfx_enabled: bool = True
 
     def record_outcome(self, outcome: str, used_wit: int) -> int:
         self.last_wit = used_wit
@@ -50,6 +51,7 @@ class PlayerProfile:
             next_wit=data.get("next_wit"),
             wins=int(data.get("wins", 0)),
             losses=int(data.get("losses", 0)),
+            sfx_enabled=bool(data.get("sfx_enabled", True)),
         )
 
 
