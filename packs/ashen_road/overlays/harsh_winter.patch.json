@@ -1,0 +1,9 @@
+{
+  "id": "harsh_winter",
+  "title_key": "overlay.harsh_winter.title",
+  "conflicts_with": [],
+  "patches": [
+    { "op": "replace", "path": "/tables/ambush_damage/entries/fight/1..3", "value": 4 },
+    { "op": "replace", "path": "/globals/max_days", "value": 8 }
+  ]
+}

@@ -4,7 +4,7 @@
 |---|---|
 | **ADR ID** | ADR-011 |
 | **Title** | Generic Dynamically Created Rules Engine Driven by a Board Game DSL & Data Package Spec |
-| **Status** | Proposed (Initial Draft for Review) |
+| **Status** | Accepted (Confirmed 2026-12-25) |
 | **Date** | 2026-12-25 |
 | **Context Repo** | `mliermann/barbarian-prince` |
 | **Related Docs** | `docs/IMPLEMENTATION_PROPOSAL.md` (ADR-001 through ADR-010), `IMPLEMENTATION.md`, `docs/DWARFSTAR_AGREEMENT.txt` |
@@ -586,11 +586,12 @@ Before any game pack can run, `boardengine validate <path>` executes 6 determini
 | **DP-11** | **Card/Stack Rule Conflicts & Infinite Hook Loops** | A. Naive recursive broadcast<br>B. Priority order + `max_hook_depth` + `once_per_event` tag | **Rec: B.** Prevents infinite loops when two items mutually modify damage or triggers. |
 | **DP-12** | **Non-Standard Spatial Edge Cases** | e.g. BP `r205d` virtual river bank, split groups, off-map limbo | **Rec:** Model via entity `data` fields + explicit `"limbo"` zone + edge predicates in topology queries—never hack into core grid coordinates. |
 
-### Key Ambiguities Requiring User Confirmation Before M1
-1. **Scope of Multi-Game Target:** Should v1 optimize primarily for **solo/coop RPG hex-crawls & gamebooks**, or also prioritize **2–6 player competitive card/euro board games** (hands, bidding, hidden objectives) in M1?
-2. **DSL Authoring Preference:** Do you prefer **JSON/YAML-only** packs (zero custom compiler), or should we invest early in a **concise `.bgdl` text syntax** that compiles to JSON IR?
-3. **Distribution & Packaging:** Should game packs stay **local folders / `.bgpack` zips** loaded from disk, with an optional future catalog/importer?
-4. **Compatibility Goal:** Should `barbarian_prince` keep running in parallel until **100% parity** is proven via seeded replay comparison, then retire the legacy hardcoded engine?
+### Confirmed Decisions (2026-12-25)
+- **DP-01 through DP-12:** All recommended defaults approved as written above.
+- **Scope:** Initial focus is **solo/co-op RPG hexcrawls and gamebooks** (while retaining day-one seat-aware `WorldState` and `Zone.visibility` filtering per DP-06).
+- **DSL Authoring Syntax:** Implement a concise **`.bdgl` text syntax** that compiles strictly to canonical **JSON IR** (VM executes validated IR only).
+- **Distribution & Packaging:** Game packs remain **local folders or `.zip` / `.bgpack` archives** loaded from disk, with a `manifest.json` pre-flight completeness check before launch.
+- **Compatibility:** **Retain `src/barbarian_prince/` untouched** until explicitly instructed otherwise; `barbarian_prince` may evolve independently of `src/boardengine/`.
 
 ---
 

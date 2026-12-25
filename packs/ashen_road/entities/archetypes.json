@@ -1,0 +1,68 @@
+{
+  "zones": [
+    { "id": "party", "kind": "pool", "visibility": "public" },
+    { "id": "inventory_*", "kind": "inventory", "visibility": "owner" },
+    { "id": "relic_deck", "kind": "deck", "visibility": "hidden", "ordered": true }
+  ],
+  "archetypes": {
+    "hero": {
+      "tags": ["alive", "hero"],
+      "stats": {
+        "hp": 8,
+        "max_hp": 8,
+        "supplies": 4,
+        "gold": { "$decimal": "5.5" },
+        "resolve": 2
+      }
+    },
+    "ward_amulet": {
+      "tags": ["relic", "ward"],
+      "stats": { "charges": 1 },
+      "hooks": [
+        {
+          "id": "ward_amulet_guard",
+          "on": "before_damage",
+          "priority": 100,
+          "once_per_event": true,
+          "when": {
+            "op": "and",
+            "left": {
+              "op": "==",
+              "left": { "get": [{ "var": "event" }, "target_id"] },
+              "right": { "get": [{ "var": "self" }, "owner_id"] }
+            },
+            "right": {
+              "op": ">",
+              "left": { "get": [{ "var": "event" }, "amount"] },
+              "right": 0
+            }
+          },
+          "do": [
+            { "roll": { "dice": "2d6", "reason": "hook.ward.reason", "into": "r" } },
+            {
+              "match": {
+                "expr": { "var": "r" },
+                "cases": {
+                  "..7": [
+                    { "set": { "target": "event.amount", "value": 0 } },
+                    { "log": { "category": "combat", "ref": "ward", "key": "log.ward.block" } },
+                    { "cue": "sfx:ui_click" }
+                  ],
+                  "8..10": [
+                    { "add": { "target": "event.amount", "value": -1 } },
+                    { "log": { "category": "combat", "ref": "ward", "key": "log.ward.deflect" } }
+                  ],
+                  "11..": [
+                    { "destroy": { "entity": { "get": [{ "var": "self" }, "id"] } } },
+                    { "log": { "category": "combat", "ref": "ward", "key": "log.ward.shatter" } },
+                    { "cue": "sfx:warning" }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

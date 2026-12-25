@@ -1,0 +1,30 @@
+{
+  "id": "ashen_road",
+  "title": "The Ashen Road",
+  "version": "1.0.0",
+  "engine_version": ">=0.1.0",
+  "genre": "solo_hexcrawl_gamebook",
+  "entry_phase": "start",
+  "allow_undo_default": true,
+  "seats": { "min": 1, "max": 2 },
+  "default_overlays": [],
+  "globals": {
+    "max_days": 10,
+    "goal_node": "0303",
+    "beacon_lit": false
+  },
+  "license": {
+    "name": "CC0-1.0 Sample Pack",
+    "display_required": true,
+    "file": "licenses/SAMPLE_LICENSE.txt"
+  },
+  "files": {
+    "board": "boards/ashen_road.json",
+    "entities": ["entities/archetypes.json"],
+    "tables": ["tables/encounters.json"],
+    "rules": ["rules/main.bdgl"],
+    "locales": ["locales/en.json"],
+    "overlays": ["overlays/harsh_winter.patch.json"],
+    "tests": ["tests/golden_scenarios.json"]
+  }
+}

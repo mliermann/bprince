@@ -1,0 +1,80 @@
+# The Ashen Road — Sample solo/co-op hexcrawl written purely in .bdgl
+# Compiles directly to canonical boardengine JSON IR on pack load.
+
+phase start:
+    spawn hero into "party" at "0101" as hero
+    spawn ward_amulet into "inventory_solo" as amulet
+    set amulet.data.owner_id = hero
+    set globals.hero_id = hero
+    log info "log.welcome" {"max_days": globals.max_days}
+    call campaign_loop(hero=hero)
+
+proc campaign_loop(hero):
+    while true max 64:
+        if globals.beacon_lit:
+            end_game victory reason "win.beacon"
+        if hero.stats.hp <= 0:
+            end_game defeat reason "loss.fallen"
+        if turn > globals.max_days:
+            end_game defeat reason "loss.timeout"
+
+        prompt_choice into act ref "daily" title "action.title" text "action.body":
+            option "travel" label "opt.travel"
+            option "rest" label "opt.rest" when hero.stats.hp < hero.stats.max_hp
+            option "light_beacon" label "opt.light_beacon" when hero.location_id == globals.goal_node
+
+        match act:
+            "light_beacon":
+                set globals.beacon_lit = true
+                cue "sfx:victory"
+                end_game victory reason "win.beacon"
+            "rest":
+                let heal = lookup("rest_healing", "settlement")
+                add hero.stats.hp += heal
+                if hero.stats.hp > hero.stats.max_hp:
+                    set hero.stats.hp = hero.stats.max_hp
+                log info "log.rest" {"heal": heal, "hp": hero.stats.hp}
+                cue "sfx:camp_rest"
+            "travel":
+                prompt_select_node into dest ref "move" title "move.title" text "move.body" nodes neighbors(hero.location_id)
+                move hero to dest
+                log info "log.travel" {"dest": dest}
+                cue "sfx:footstep"
+                call resolve_trail(hero=hero)
+
+        add globals.turn_count += 1
+        call advance_day()
+
+proc resolve_trail(hero):
+    roll 1d6 into r reason "roll.trail"
+    let kind = lookup("trail_events", r)
+    match kind:
+        "calm":
+            log info "log.calm"
+        "cache":
+            add hero.stats.supplies += 1
+            add hero.stats.gold += 2.5
+            log info "log.cache"
+            cue "sfx:coin_gain"
+        "ambush":
+            log combat "log.ambush"
+            cue "sfx:combat_start"
+            prompt_choice into approach ref "ambush" title "ambush.title" text "ambush.body":
+                option "fight" label "opt.fight"
+                option "evade" label "opt.evade"
+            roll 1d6 into ar reason "roll.ambush"
+            let dmg = lookup2d("ambush_damage", approach, ar)
+            call apply_damage(target=hero, amount=dmg)
+
+proc apply_damage(target, amount):
+    let evt = {"target_id": target, "amount": amount, "cancelled": false}
+    fire "before_damage" with evt
+    if not evt.cancelled and evt.amount > 0:
+        add target.stats.hp += -evt.amount
+        log combat "log.hit" {"dmg": evt.amount, "hp": target.stats.hp}
+        cue "sfx:sword_hit"
+    else:
+        log info "log.avoided"
+
+proc advance_day():
+    add turn += 1

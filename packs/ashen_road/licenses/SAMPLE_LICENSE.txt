@@ -1,0 +1,2 @@
+The Ashen Road sample game pack is original demonstration content released under CC0-1.0 (public domain).
+It is completely independent of Barbarian Prince and demonstrates boardengine + .bdgl + RFC 6902 overlays.

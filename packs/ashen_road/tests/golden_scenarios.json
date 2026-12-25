@@ -1,0 +1,40 @@
+[
+  {
+    "name": "reach_beacon_via_east_road",
+    "seed": 12,
+    "commands": [
+      { "type": "choice", "choice_id": "travel" },
+      { "type": "node_select", "node_id": "0201" },
+      { "type": "choice", "choice_id": "travel" },
+      { "type": "node_select", "node_id": "0202" },
+      { "type": "choice", "choice_id": "travel" },
+      { "type": "node_select", "node_id": "0203" },
+      { "type": "choice", "choice_id": "evade" },
+      { "type": "choice", "choice_id": "travel" },
+      { "type": "node_select", "node_id": "0303" },
+      { "type": "choice", "choice_id": "evade" },
+      { "type": "choice", "choice_id": "light_beacon" }
+    ],
+    "expect_outcome": "victory",
+    "expect_globals": { "beacon_lit": true }
+  },
+  {
+    "name": "harsh_winter_fight_triggers_ward_amulet",
+    "seed": 12,
+    "overlays": ["harsh_winter"],
+    "commands": [
+      { "type": "choice", "choice_id": "travel" },
+      { "type": "node_select", "node_id": "0201" },
+      { "type": "choice", "choice_id": "travel" },
+      { "type": "node_select", "node_id": "0202" },
+      { "type": "choice", "choice_id": "travel" },
+      { "type": "node_select", "node_id": "0203" },
+      { "type": "choice", "choice_id": "fight" },
+      { "type": "choice", "choice_id": "travel" },
+      { "type": "node_select", "node_id": "0303" },
+      { "type": "choice", "choice_id": "light_beacon" }
+    ],
+    "expect_outcome": "victory",
+    "expect_globals": { "beacon_lit": true }
+  }
+]

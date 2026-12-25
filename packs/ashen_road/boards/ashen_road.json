@@ -1,0 +1,23 @@
+{
+  "kind": "hex_flat_odd_q",
+  "cols": 3,
+  "rows": 3,
+  "nodes": [
+    { "id": "0101", "terrain": "village", "name": "Hearthford", "tags": ["settlement", "start"] },
+    { "id": "0201", "terrain": "plains", "name": "Amber Meadow", "tags": ["roadside"] },
+    { "id": "0301", "terrain": "forest", "name": "Whispering Pines", "tags": ["wild"] },
+    { "id": "0102", "terrain": "hills", "name": "Cinder Ridge", "tags": ["wild"] },
+    { "id": "0202", "terrain": "ruins", "name": "Sunken Reliquary", "tags": ["ruins"] },
+    { "id": "0302", "terrain": "swamp", "name": "Mire of Sighs", "tags": ["hazard"] },
+    { "id": "0103", "terrain": "shrine", "name": "Lantern Shrine", "tags": ["shrine"] },
+    { "id": "0203", "terrain": "plains", "name": "Old Causeway", "tags": ["roadside"] },
+    { "id": "0303", "terrain": "tower", "name": "Beacon Spire", "tags": ["goal"] }
+  ],
+  "edges": [
+    { "from": "0101", "to": "0201", "attrs": { "road": true } },
+    { "from": "0201", "to": "0202", "attrs": { "road": true } },
+    { "from": "0202", "to": "0203", "attrs": { "road": true } },
+    { "from": "0203", "to": "0303", "attrs": { "road": true } },
+    { "from": "0102", "to": "0202", "attrs": { "river": true, "bridge": true } }
+  ]
+}
