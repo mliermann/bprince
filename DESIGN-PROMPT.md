@@ -1,0 +1,7 @@
+Design and plan the implementation of "Barbarian Prince", a game built with Arcade and Python and implementing the rules of the boardgame Barbarian Prince, which have been made freely available by the original creator and are included in the `reference/barbarianprince` directory of this project.
+
+Thoroughly evaluate the core game loop and subsystems as described in the reference materials, and create flow diagrams using Mermaid along with full ADRs for the proposed game logic and systems and an analysis of the ruleset and procedures as you understand them from the reference materials. Provide an outline of the technical decisions taken and proposed implementation for each subsystem.
+
+Use Python 3.11 and most recent compatible version of the Arcade library, managed and packaged via `uv`. Implement game board using either freely available terrain tile assets or generated placeholders to track player progress. Game UI to provide access to all required information and options in a style appropriate to the game genre. Mock up a UI as part of your ADR.
+
+Create an implementation proposal document and raise any follow-up questions or ambiguities that need clarification or further refinement to arrive at an optimal final design and implementation plan.
