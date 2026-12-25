@@ -2,7 +2,7 @@
 name = "barbarian-prince"
 version = "0.1.0"
 description = "Python 3.11 and Arcade 3.x conversion of the 1981 Barbarian Prince solo boardgame by Heritage USA"
-readme = "README_PYTHON.md"
+readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "arcade>=3.3,<4.0",
