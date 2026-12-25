@@ -362,6 +362,7 @@ class WorldState:
             "last_rolls": [r.to_dict() for r in self.last_rolls],
             "outcome": self.outcome.to_dict() if self.outcome else None,
             "_next_uid": self._next_uid,
+            "_fired_once_keys": sorted(self._fired_once_keys),
         }
 
     @classmethod
@@ -387,6 +388,7 @@ class WorldState:
             last_rolls=[RollRecord.from_dict(r) for r in raw.get("last_rolls", [])],
             outcome=Outcome.from_dict(raw["outcome"]) if raw.get("outcome") else None,
             _next_uid=int(raw.get("_next_uid", 1)),
+            _fired_once_keys=set(raw.get("_fired_once_keys", [])),
         )
 
 

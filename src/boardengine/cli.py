@@ -7,6 +7,7 @@ import json
 import random
 from pathlib import Path
 
+from .autoplay import STRATEGY_HEURISTIC, STRATEGY_RANDOM, run_benchmark
 from .bdgl import compile_bdgl
 from .engine import GenericEngine
 from .pack import load_pack, validate_pack
@@ -143,6 +144,21 @@ def main(argv: list[str] | None = None) -> int:
     p_ply.add_argument("--seed", type=int, default=1)
     p_ply.add_argument("--overlay", action="append", default=None)
 
+    p_auto = sub.add_parser("autoplay", help="Run automated benchmark games against a game pack")
+    p_auto.add_argument("path")
+    p_auto.add_argument("--games", type=int, default=20)
+    p_auto.add_argument("--seed", type=int, default=1)
+    p_auto.add_argument("--strategy", choices=[STRATEGY_HEURISTIC, STRATEGY_RANDOM], default=STRATEGY_HEURISTIC)
+    p_auto.add_argument("--overlay", action="append", default=None)
+    p_auto.add_argument("--max-steps", type=int, default=600)
+    p_auto.add_argument("--save-stats", action="store_true")
+
+    p_ui = sub.add_parser("ui", help="Launch the generic Arcade 3.3 desktop UI (pack launcher or direct pack)")
+    p_ui.add_argument("path", nargs="?")
+    p_ui.add_argument("--seed", type=int, default=1)
+    p_ui.add_argument("--overlay", action="append", default=None)
+    p_ui.add_argument("--autoplay", action="store_true")
+
     args = parser.parse_args(argv)
     if args.cmd == "validate":
         rep = validate_pack(args.path)
@@ -161,6 +177,27 @@ def main(argv: list[str] | None = None) -> int:
         return _run_golden_and_fuzz(args.path, args.fuzz)
     if args.cmd == "play":
         return _play_cli(args.path, args.seed, args.overlay)
+    if args.cmd == "autoplay":
+        stats = run_benchmark(
+            args.path,
+            num_games=args.games,
+            start_seed=args.seed,
+            strategy=args.strategy,
+            max_steps=args.max_steps,
+            overlays=args.overlay,
+            save_stats=args.save_stats,
+        )
+        print(json.dumps(stats.to_dict(), indent=2))
+        return 0
+    if args.cmd == "ui":
+        from .ui.app import launch_ui
+
+        return launch_ui(
+            pack_path=args.path,
+            seed=args.seed,
+            overlays=args.overlay,
+            autoplay=args.autoplay,
+        )
     return 1
 
 

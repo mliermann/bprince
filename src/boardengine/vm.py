@@ -94,13 +94,33 @@ class RuleVM:
             return state.entities.get(ref["id"])
         return None
 
-    def _assign_target(self, state: WorldState, frame: Frame, target: str, value: Any, *, add_mode: bool = False, event: dict[str, Any] | None = None) -> None:
+    def _assign_nested(self, container: dict[str, Any], path: list[str], value: Any, *, add_mode: bool) -> None:
+        cur: dict[str, Any] = container
+        for seg in path[:-1]:
+            nxt = cur.get(seg)
+            if not isinstance(nxt, dict):
+                nxt = {}
+                cur[seg] = nxt
+            cur = nxt
+        leaf = path[-1]
+        cur[leaf] = _safe_add(cur.get(leaf, 0), value) if add_mode else value
+
+    def _assign_target(
+        self,
+        state: WorldState,
+        frame: Frame,
+        target: str,
+        value: Any,
+        *,
+        add_mode: bool = False,
+        event: dict[str, Any] | None = None,
+        self_entity: EntityState | None = None,
+    ) -> None:
         parts = target.split(".")
         root = parts[0]
 
         if root == "event" and event is not None and len(parts) >= 2:
-            key = parts[1]
-            event[key] = _safe_add(event.get(key, 0), value) if add_mode else value
+            self._assign_nested(event, parts[1:], value, add_mode=add_mode)
             return
 
         if root == "turn" and len(parts) == 1:
@@ -112,31 +132,25 @@ class RuleVM:
             return
 
         if root == "globals" and len(parts) >= 2:
-            key = parts[1]
-            state.globals[key] = _safe_add(state.globals.get(key, 0), value) if add_mode else value
+            self._assign_nested(state.globals, parts[1:], value, add_mode=add_mode)
             return
 
         if root == "seat" and len(parts) >= 3 and parts[1] == "resources":
             seat = state.seats[state.active_seat]
-            key = parts[2]
-            seat.resources[key] = _safe_add(seat.resources.get(key, 0), value) if add_mode else value
+            self._assign_nested(seat.resources, parts[2:], value, add_mode=add_mode)
             return
 
         # Entity mutation: <var_or_id>.stats.<k>, <var_or_id>.data.<k>, or <var_or_id>.<stat>
-        ent_ref = frame.locals.get(root)
+        ent_ref: Any = self_entity if root == "self" else frame.locals.get(root)
         if ent_ref is None and root in state.entities:
             ent_ref = state.entities[root]
         ent = self._resolve_entity(state, ent_ref)
         if ent is not None and len(parts) >= 2:
             if parts[1] == "stats" and len(parts) >= 3:
-                k = parts[2]
-                cur = ent.stats.get(k, 0)
-                ent.stats[k] = _safe_add(cur, value) if add_mode else value
+                self._assign_nested(ent.stats, parts[2:], value, add_mode=add_mode)
                 return
             if parts[1] == "data" and len(parts) >= 3:
-                k = parts[2]
-                cur = ent.data.get(k, 0)
-                ent.data[k] = _safe_add(cur, value) if add_mode else value
+                self._assign_nested(ent.data, parts[2:], value, add_mode=add_mode)
                 return
             if len(parts) == 2:
                 k = parts[1]
@@ -144,7 +158,11 @@ class RuleVM:
                 ent.stats[k] = _safe_add(cur, value) if add_mode else value
                 return
 
-        # Local variable fallback
+        # Nested local dict fallback or scalar local variable
+        if len(parts) >= 2 and isinstance(frame.locals.get(root), dict):
+            self._assign_nested(frame.locals[root], parts[1:], value, add_mode=add_mode)
+            return
+
         if len(parts) == 1:
             if add_mode:
                 frame.locals[root] = _safe_add(frame.locals.get(root, 0), value)
@@ -153,6 +171,31 @@ class RuleVM:
             return
 
         raise ValidationError(f"Cannot assign to target {target!r}")
+
+    def _set_dict_key(self, state: WorldState, frame: Frame, target: str, key: Any, value: Any, *, event: dict[str, Any] | None = None) -> None:
+        ctx = self._ctx(state, frame, event=event)
+        container = None
+        if "." not in target and target in frame.locals and isinstance(frame.locals[target], dict):
+            container = frame.locals[target]
+        elif target == "globals":
+            container = state.globals
+        else:
+            existing = eval_expr({"var": target.split(".")[0]} if "." not in target else self._path_to_ast(target), ctx)
+            if isinstance(existing, dict):
+                container = existing
+            else:
+                new_dict: dict[str, Any] = {}
+                self._assign_target(state, frame, target, new_dict, event=event)
+                container = new_dict
+        container[str(key)] = value
+
+    @staticmethod
+    def _path_to_ast(target: str) -> Any:
+        parts = target.split(".")
+        node: Any = {"var": parts[0]}
+        for seg in parts[1:]:
+            node = {"get": [node, seg]}
+        return node
 
     def _spawn_entity(self, state: WorldState, archetype_id: str, zone_id: str, location_id: str | None = None, overrides: dict[str, Any] | None = None) -> Entity:
         if archetype_id not in self.pack.archetypes:
@@ -163,6 +206,7 @@ class RuleVM:
         data = decode_value(copy.deepcopy(spec.get("data", {})))
         tags = set(spec.get("tags", []))
         if overrides:
+            overrides = decode_value(overrides)
             if "stats" in overrides and isinstance(overrides["stats"], dict):
                 stats.update(overrides["stats"])
             if "data" in overrides and isinstance(overrides["data"], dict):
@@ -265,9 +309,18 @@ class RuleVM:
             if op == "let":
                 frame.locals[body["name"]] = eval_expr(body["value"], ctx)
             elif op == "set":
-                self._assign_target(state, frame, body["target"], eval_expr(body["value"], ctx), event=event)
+                self._assign_target(state, frame, body["target"], eval_expr(body["value"], ctx), event=event, self_entity=self_entity)
             elif op == "add":
-                self._assign_target(state, frame, body["target"], eval_expr(body["value"], ctx), add_mode=True, event=event)
+                self._assign_target(state, frame, body["target"], eval_expr(body["value"], ctx), add_mode=True, event=event, self_entity=self_entity)
+            elif op == "set_key":
+                self._set_dict_key(
+                    state,
+                    frame,
+                    str(body["target"]),
+                    eval_expr(body["key"], ctx),
+                    eval_expr(body["value"], ctx),
+                    event=event,
+                )
             elif op == "roll":
                 count, sides, base_mod = parse_dice_formula(str(body["dice"]))
                 extra_mod = int(eval_expr(body.get("mod", 0), ctx)) if "mod" in body else 0
@@ -387,6 +440,14 @@ class RuleVM:
                 self._assign_target(state, frame, body["target"], eval_expr(body["value"], ctx))
             elif op == "add":
                 self._assign_target(state, frame, body["target"], eval_expr(body["value"], ctx), add_mode=True)
+            elif op == "set_key":
+                self._set_dict_key(
+                    state,
+                    frame,
+                    str(body["target"]),
+                    eval_expr(body["key"], ctx),
+                    eval_expr(body["value"], ctx),
+                )
             elif op == "add_tag":
                 ent = self._resolve_entity(state, eval_expr(body["target"], ctx))
                 if ent is not None:
@@ -458,13 +519,31 @@ class RuleVM:
                     self._transfer_zone(state, ent, dst)
             elif op == "schedule":
                 args_val = eval_expr(body.get("args", {}), ctx)
+                prio_val = int(eval_expr(body.get("priority", 0), ctx)) if "priority" in body else 0
                 trig = ScheduledTrigger(
                     trigger_id=state.next_uid("trig"),
-                    when=str(body["when"]),
+                    when=str(eval_expr(body["when"], ctx) if isinstance(body["when"], dict) else body["when"]),
                     proc_id=str(body["proc"]),
                     args=args_val if isinstance(args_val, dict) else {},
+                    priority=prio_val,
                 )
                 state.trigger_queue.append(trig)
+            elif op == "run_scheduled":
+                when_val = str(eval_expr(body["when"], ctx))
+                matching = [t for t in state.trigger_queue if t.when == when_val]
+                if matching:
+                    state.trigger_queue = [t for t in state.trigger_queue if t.when != when_val]
+                    matching.sort(key=lambda t: -t.priority)
+                    for trig in reversed(matching):
+                        if trig.proc_id not in self.pack.procs:
+                            raise ValidationError(f"Unknown scheduled procedure: {trig.proc_id!r}")
+                        proc = self.pack.procs[trig.proc_id]
+                        child_locals = {p: trig.args.get(p) for p in proc.get("params", [])}
+                        child_locals.update(trig.args)
+                        self._push_frame(
+                            state,
+                            Frame(proc_id=trig.proc_id, ip=0, locals=child_locals, return_to_parent=False),
+                        )
             elif op == "fire_hook":
                 evt = eval_expr(body.get("event", {}), ctx)
                 if not isinstance(evt, dict):
@@ -543,57 +622,115 @@ class RuleVM:
             elif op == "cue":
                 state.pending_cues.append(str(body))
             elif op == "prompt_choice":
+                p_params_raw = eval_expr(body.get("params"), ctx) if "params" in body else None
+                p_params = p_params_raw if isinstance(p_params_raw, dict) else None
+                p_meta_raw = eval_expr(body.get("meta"), ctx) if "meta" in body else None
+                p_meta = p_meta_raw if isinstance(p_meta_raw, dict) else {}
                 opts: list[PromptOption] = []
+                if "options_expr" in body:
+                    dyn = eval_expr(body["options_expr"], ctx) or []
+                    for item in dyn:
+                        if isinstance(item, dict):
+                            opts.append(
+                                PromptOption(
+                                    id=str(item["id"]),
+                                    label=str(item.get("label") or self._t(item.get("label_key"), p_params) or item["id"]),
+                                    enabled=bool(item.get("enabled", True)),
+                                    tooltip=item.get("tooltip"),
+                                )
+                            )
+                        else:
+                            sid = str(item)
+                            opts.append(PromptOption(id=sid, label=sid, enabled=True))
                 for o in body.get("options", []):
                     enabled = bool(eval_expr(o["when"], ctx)) if "when" in o else True
-                    opts.append(PromptOption(id=str(o["id"]), label=self._t(o.get("label_key")), enabled=enabled))
+                    o_params = eval_expr(o.get("params"), ctx) if "params" in o else p_params
+                    opts.append(
+                        PromptOption(
+                            id=str(o["id"]),
+                            label=self._t(o.get("label_key"), o_params if isinstance(o_params, dict) else p_params),
+                            enabled=enabled,
+                            tooltip=self._t(o.get("tooltip_key"), p_params) if o.get("tooltip_key") else o.get("tooltip"),
+                        )
+                    )
                 prompt = Prompt(
                     kind="choice",
-                    title=self._t(body.get("title_key")),
-                    text=self._t(body.get("text_key")),
+                    title=self._t(body.get("title_key"), p_params),
+                    text=self._t(body.get("text_key"), p_params),
                     ref_id=body.get("ref"),
                     options=opts,
+                    meta=p_meta,
                 )
                 frame.awaiting_var = str(body["into"])
                 state.pending_prompt = prompt
                 return prompt
             elif op == "prompt_select_node":
+                p_params_raw = eval_expr(body.get("params"), ctx) if "params" in body else None
+                p_params = p_params_raw if isinstance(p_params_raw, dict) else None
+                p_meta_raw = eval_expr(body.get("meta"), ctx) if "meta" in body else None
+                p_meta = p_meta_raw if isinstance(p_meta_raw, dict) else {}
                 nodes = [str(n) for n in (eval_expr(body.get("allowed_nodes", []), ctx) or [])]
+                node_opts: list[PromptOption] = []
+                for nid in nodes:
+                    nd = self.pack.topology.get_node(nid)
+                    lbl = f"{nid} — {nd.name}" if (nd and nd.name and nd.name != nid) else (nd.name if (nd and nd.name) else nid)
+                    tip = nd.terrain if (nd and nd.terrain) else None
+                    node_opts.append(PromptOption(id=nid, label=lbl, tooltip=tip))
                 prompt = Prompt(
                     kind="node_select",
-                    title=self._t(body.get("title_key")),
-                    text=self._t(body.get("text_key")),
+                    title=self._t(body.get("title_key"), p_params),
+                    text=self._t(body.get("text_key"), p_params),
                     ref_id=body.get("ref"),
-                    options=[PromptOption(id=n, label=n) for n in nodes],
+                    options=node_opts,
                     allowed_nodes=nodes,
+                    meta=p_meta,
                 )
                 frame.awaiting_var = str(body["into"])
                 state.pending_prompt = prompt
                 return prompt
             elif op == "prompt_select_entity":
+                p_params_raw = eval_expr(body.get("params"), ctx) if "params" in body else None
+                p_params = p_params_raw if isinstance(p_params_raw, dict) else None
+                p_meta_raw = eval_expr(body.get("meta"), ctx) if "meta" in body else None
+                p_meta = p_meta_raw if isinstance(p_meta_raw, dict) else {}
                 cands_raw = eval_expr(body.get("candidates", []), ctx) or []
                 cands = [c.id if isinstance(c, Entity) else str(c) for c in cands_raw]
+                ent_opts: list[PromptOption] = []
+                for cid in cands:
+                    ent = self._resolve_entity(state, cid)
+                    if ent is not None:
+                        lbl = str(ent.data.get("name") or ent.data.get("label") or ent.archetype)
+                        tip = str(ent.data["subtitle"]) if ent.data.get("subtitle") else None
+                    else:
+                        lbl, tip = cid, None
+                    ent_opts.append(PromptOption(id=cid, label=lbl, tooltip=tip))
                 prompt = Prompt(
                     kind="entity_select",
-                    title=self._t(body.get("title_key")),
-                    text=self._t(body.get("text_key")),
+                    title=self._t(body.get("title_key"), p_params),
+                    text=self._t(body.get("text_key"), p_params),
                     ref_id=body.get("ref"),
-                    options=[PromptOption(id=c, label=c) for c in cands],
+                    options=ent_opts,
                     candidates=cands,
+                    meta=p_meta,
                 )
                 frame.awaiting_var = str(body["into"])
                 state.pending_prompt = prompt
                 return prompt
             elif op == "prompt_amount":
+                p_params_raw = eval_expr(body.get("params"), ctx) if "params" in body else None
+                p_params = p_params_raw if isinstance(p_params_raw, dict) else None
+                p_meta_raw = eval_expr(body.get("meta"), ctx) if "meta" in body else None
+                p_meta = p_meta_raw if isinstance(p_meta_raw, dict) else {}
                 lo = int(to_decimal(eval_expr(body.get("min", 0), ctx)))
                 hi = int(to_decimal(eval_expr(body.get("max", 0), ctx)))
                 prompt = Prompt(
                     kind="amount",
-                    title=self._t(body.get("title_key")),
-                    text=self._t(body.get("text_key")),
+                    title=self._t(body.get("title_key"), p_params),
+                    text=self._t(body.get("text_key"), p_params),
                     ref_id=body.get("ref"),
                     min_amount=lo,
                     max_amount=hi,
+                    meta=p_meta,
                 )
                 frame.awaiting_var = str(body["into"])
                 state.pending_prompt = prompt

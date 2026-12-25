@@ -1,0 +1,4 @@
+phase setup:
+    log info "Barbarian Prince ruleset initialized"
+    prompt_choice into act ref "start" title "Campaign Ready" text "Begin Barbarian Prince campaign":
+        option "start" label "Start Campaign"

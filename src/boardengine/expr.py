@@ -371,6 +371,7 @@ def _call_builtin(name: str, args: list[Any], ctx: EvalContext) -> Any:
         "round": lambda x, n=0: round(x, int(n)),
         "abs": abs,
         "int": lambda x: int(x),
+        "bool": lambda x: bool(x),
         "str": lambda x: str(x),
         "decimal": lambda x: to_decimal(x),
         "len": len,
@@ -379,23 +380,78 @@ def _call_builtin(name: str, args: list[Any], ctx: EvalContext) -> Any:
         "all": all,
         "first": lambda xs: xs[0] if xs else None,
         "contains": lambda container, item: item in container if container is not None else False,
+        "keys": lambda d: list(d.keys()) if isinstance(d, dict) else [],
+        "values": lambda d: list(d.values()) if isinstance(d, dict) else [],
+        "get": lambda d, k, default=None: _builtin_get(state, d, k, default),
+        "id_of": lambda x: x.id if isinstance(x, Entity) else (str(x) if x is not None else None),
+        "filter_tag": lambda ents, tag: [e for e in (ents or []) if _builtin_has_tag(state, ctx, e, str(tag))],
+        "count_tag": lambda ents, tag: sum(1 for e in (ents or []) if _builtin_has_tag(state, ctx, e, str(tag))),
+        "sort_by": lambda items, key, desc=False: sorted(list(items or []), key=lambda item: _sort_key_val(state, item, str(key)), reverse=bool(desc)),
+        "slice": lambda xs, a, b=None: (xs[int(a) : int(b) if b is not None else None] if isinstance(xs, str) else list(xs)[int(a) : int(b) if b is not None else None]) if xs is not None else [],
+        "join": lambda sep, xs: str(sep).join(str(x) for x in (xs or [])),
+        "range": lambda *a: _safe_range(*a),
+        "concat": lambda *xs: [item for seq in xs if seq for item in seq],
         "find_by_id": lambda eid: state.entities.get(str(eid)),
         "entities": lambda tag_or_zone: _builtin_entities(state, str(tag_or_zone)),
         "zone_items": lambda zid: [state.entities[e] for e in state.zones[str(zid)].entity_ids if e in state.entities] if str(zid) in state.zones else [],
         "has_tag": lambda target, tag: _builtin_has_tag(state, ctx, target, str(tag)),
         "stat": lambda ent, key, default=0: _builtin_stat(state, ent, str(key), default),
         "node": lambda nid: (n.to_dict() if (n := ctx.topology.get_node(str(nid))) else None),
+        "node_has_tag": lambda nid, tag: (str(tag) in n.tags) if (n := ctx.topology.get_node(str(nid))) else False,
+        "nodes_with_tag": lambda tag: [nid for nid, nd in ctx.topology.nodes.items() if str(tag) in nd.tags],
         "neighbors": lambda nid, edge_tag=None: ctx.topology.neighbors(str(nid), str(edge_tag) if edge_tag else None),
         "distance": lambda a, b: ctx.topology.distance(str(a), str(b)),
+        "edge_exists": lambda a, b: (str(a), str(b)) in ctx.topology.edges,
         "edge_attr": lambda a, b, key, default=None: ctx.topology.edge_attr(str(a), str(b), str(key), default),
         "bfs_nearest": lambda nid, tag, max_dist=50: ctx.topology.bfs_nearest(str(nid), lambda n: str(tag) in n.tags or n.terrain == str(tag), int(max_dist)),
         "lookup": lambda tid, key, clamp=False: lookup_table(ctx.tables[str(tid)], key, clamp_override=bool(clamp)),
         "lookup2d": lambda tid, row, col: lookup_table_2d(ctx.tables[str(tid)], row, col),
+        "table_has": lambda tid, key: _builtin_table_has(ctx.tables, str(tid), key),
+        "locale_has": lambda key: str(key) in ctx.locales,
+        "format_num": lambda n: format(n.normalize(), "f") if isinstance(n, Decimal) and n != 0 else ("0" if isinstance(n, Decimal) else str(n)),
         "t": lambda key, params=None: safe_format_template(ctx.locales.get(str(key), str(key)), params if isinstance(params, dict) else None),
     }
     if name not in fns:
         raise ValidationError(f"Unknown builtin function: {name!r}")
     return fns[name](*args)
+
+
+def _builtin_get(state: WorldState, obj: Any, key: Any, default: Any) -> Any:
+    if obj is None:
+        return default
+    if isinstance(obj, dict):
+        return obj.get(key, obj.get(str(key), default))
+    val = _safe_get(obj, key, state)
+    return default if val is None else val
+
+
+def _sort_key_val(state: WorldState, item: Any, key: str) -> Any:
+    v = _safe_get(item, key, state)
+    return (0, v) if isinstance(v, (int, float, Decimal)) else (1, str(v or ""))
+
+
+def _safe_range(*args: Any) -> list[int]:
+    if len(args) == 1:
+        r = list(range(int(args[0])))
+    elif len(args) == 2:
+        r = list(range(int(args[0]), int(args[1])))
+    elif len(args) == 3:
+        r = list(range(int(args[0]), int(args[1]), int(args[2])))
+    else:
+        raise ValidationError("range() takes 1 to 3 arguments")
+    if len(r) > 500:
+        raise ValidationError("range() exceeded max 500 items")
+    return r
+
+
+def _builtin_table_has(tables: dict[str, dict[str, Any]], tid: str, key: Any) -> bool:
+    tbl = tables.get(tid)
+    if not tbl:
+        return False
+    entries = tbl.get("entries", {})
+    if isinstance(entries, dict):
+        return str(key) in entries
+    return False
 
 
 def _builtin_entities(state: WorldState, tag_or_zone: str) -> list[Entity]:

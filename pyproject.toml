@@ -24,6 +24,7 @@ bp-game = "barbarian_prince.__main__:main"
 bp-map-editor = "barbarian_prince.tools.map_editor:main"
 bp-cli = "barbarian_prince.tools.cli:main"
 boardengine = "boardengine.cli:main"
+boardengine-ui = "boardengine.ui.app:main"
 
 [build-system]
 requires = ["hatchling"]

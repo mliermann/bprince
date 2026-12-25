@@ -171,8 +171,8 @@ class HexOddQTopology(BaseTopology):
             return 9999
         c1, r1 = _parse_col_row(a)
         c2, r2 = _parse_col_row(b)
-        x1, y1, z1 = _odd_q_to_cube(c1, r1)
-        x2, y2, z2 = _odd_q_to_cube(c2, r2)
+        x1, y1, z1 = _odd_q_to_cube(c1 - 1, r1 - 1)
+        x2, y2, z2 = _odd_q_to_cube(c2 - 1, r2 - 1)
         return max(abs(x1 - x2), abs(y1 - y2), abs(z1 - z2))
 
 

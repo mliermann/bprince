@@ -94,6 +94,58 @@ def _split_top_level_commas(text: str) -> list[str]:
     return parts
 
 
+def _parse_clauses(text: str, keywords: tuple[str, ...], line_num: int, source: str) -> dict[str, str]:
+    """Split a statement tail into top-level keyword -> raw slice respecting quotes and brackets."""
+    kw_set = set(keywords)
+    matches: list[tuple[int, int, str]] = []
+    depth = 0
+    in_quote: str | None = None
+    escaped = False
+    n = len(text)
+    i = 0
+    while i < n:
+        ch = text[i]
+        if escaped:
+            escaped = False
+            i += 1
+            continue
+        if ch == "\\" and in_quote:
+            escaped = True
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            if in_quote is None:
+                in_quote = ch
+            elif in_quote == ch:
+                in_quote = None
+            i += 1
+            continue
+        if in_quote is None:
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+            elif depth == 0 and (ch.isalpha() or ch == "_") and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
+                j = i
+                while j < n and (text[j].isalnum() or text[j] == "_"):
+                    j += 1
+                word = text[i:j]
+                if word in kw_set and (j == n or text[j].isspace()):
+                    matches.append((i, j, word))
+                i = j
+                continue
+        i += 1
+
+    if not matches:
+        raise BDGLSyntaxError(f"Missing expected keywords {keywords}: {text!r}", line_num, source)
+
+    out: dict[str, str] = {}
+    for idx, (_start, end, word) in enumerate(matches):
+        next_start = matches[idx + 1][0] if idx + 1 < len(matches) else n
+        out[word] = text[end:next_start].strip()
+    return out
+
+
 class _BDGLCompiler:
     def __init__(self, text: str, source: str = "<bdgl>") -> None:
         self.source = source
@@ -175,19 +227,28 @@ class _BDGLCompiler:
             ops.append(self._parse_stmt(block_indent))
         return ops
 
+    def _parse_if_tail(self, indent: int) -> list[dict[str, Any]]:
+        nxt = self._peek()
+        if nxt and nxt.indent == indent and nxt.text.startswith("elif ") and nxt.text.endswith(":"):
+            elif_ln = self._consume()
+            cond = self._compile_expr(elif_ln.text[5:-1], elif_ln.num)
+            then_ops = self._parse_block(indent + 1, elif_ln.num)
+            else_ops = self._parse_if_tail(indent)
+            return [{"if": {"cond": cond, "then": then_ops, "else": else_ops}}]
+        if nxt and nxt.indent == indent and nxt.text == "else:":
+            else_ln = self._consume()
+            return self._parse_block(indent + 1, else_ln.num)
+        return []
+
     def _parse_stmt(self, indent: int) -> dict[str, Any]:
         ln = self._consume()
         t = ln.text
 
-        # if / else
+        # if / elif / else
         if t.startswith("if ") and t.endswith(":"):
             cond = self._compile_expr(t[3:-1], ln.num)
             then_ops = self._parse_block(indent + 1, ln.num)
-            else_ops: list[dict[str, Any]] = []
-            nxt = self._peek()
-            if nxt and nxt.indent == indent and nxt.text == "else:":
-                else_ln = self._consume()
-                else_ops = self._parse_block(indent + 1, else_ln.num)
+            else_ops = self._parse_if_tail(indent)
             return {"if": {"cond": cond, "then": then_ops, "else": else_ops}}
 
         # match expr:
@@ -222,105 +283,112 @@ class _BDGLCompiler:
                 }
             }
 
-        # prompt_choice into var [ref "..."] title "..." text "...":
-        if m := re.match(
-            r"^prompt_choice\s+into\s+([A-Za-z_][A-Za-z0-9_]*)"
-            r"(?:\s+ref\s+(" + _STRING_LIT + r"))?"
-            r"\s+title\s+(" + _STRING_LIT + r")"
-            r"\s+text\s+(" + _STRING_LIT + r")\s*:$",
-            t,
-        ):
-            var_name = m.group(1)
-            ref_id = _unquote(m.group(2)) if m.group(2) else None
-            title_key = _unquote(m.group(3))
-            text_key = _unquote(m.group(4))
-            nxt = self._peek()
-            if nxt is None or nxt.indent <= indent:
-                raise BDGLSyntaxError("Expected indented 'option' lines under prompt_choice", ln.num, self.source)
-            opt_indent = nxt.indent
-            options: list[dict[str, Any]] = []
-            while (oln := self._peek()) is not None and oln.indent == opt_indent:
-                self._consume()
-                om = re.match(
-                    r"^option\s+(" + _STRING_LIT + r")\s+label\s+(" + _STRING_LIT + r")(?:\s+when\s+(.+))?$",
-                    oln.text,
-                )
-                if not om:
-                    raise BDGLSyntaxError(f"Invalid option syntax: {oln.text!r}", oln.num, self.source)
-                opt_obj: dict[str, Any] = {
-                    "id": _unquote(om.group(1)),
-                    "label_key": _unquote(om.group(2)),
-                }
-                if om.group(3):
-                    opt_obj["when"] = self._compile_expr(om.group(3), oln.num)
-                options.append(opt_obj)
-            return {
-                "prompt_choice": {
-                    "into": var_name,
-                    "ref": ref_id,
-                    "title_key": title_key,
-                    "text_key": text_key,
-                    "options": options,
-                }
+        # prompt_choice into var [ref "..."] [params <expr>] [meta <expr>] title "..." text "..." [options <expr> | :]
+        if t.startswith("prompt_choice "):
+            has_block = t.endswith(":")
+            tail = t[len("prompt_choice ") : (-1 if has_block else None)].strip()
+            cl = _parse_clauses(tail, ("into", "ref", "title", "text", "params", "meta", "options"), ln.num, self.source)
+            if not cl.get("into") or not cl.get("title") or not cl.get("text"):
+                raise BDGLSyntaxError(f"Invalid prompt_choice syntax: {t!r}", ln.num, self.source)
+            body: dict[str, Any] = {
+                "into": cl["into"],
+                "ref": _unquote(cl["ref"]) if "ref" in cl else None,
+                "title_key": _unquote(cl["title"]),
+                "text_key": _unquote(cl["text"]),
+                "options": [],
             }
+            if "params" in cl:
+                body["params"] = self._compile_expr(cl["params"], ln.num)
+            if "meta" in cl:
+                body["meta"] = self._compile_expr(cl["meta"], ln.num)
+            if "options" in cl:
+                body["options_expr"] = self._compile_expr(cl["options"], ln.num)
+            if has_block:
+                nxt = self._peek()
+                if nxt is None or nxt.indent <= indent:
+                    raise BDGLSyntaxError("Expected indented 'option' lines under prompt_choice", ln.num, self.source)
+                opt_indent = nxt.indent
+                options: list[dict[str, Any]] = []
+                while (oln := self._peek()) is not None and oln.indent == opt_indent:
+                    self._consume()
+                    if not oln.text.startswith("option "):
+                        raise BDGLSyntaxError(f"Invalid option syntax: {oln.text!r}", oln.num, self.source)
+                    opt_body = oln.text[len("option ") :].strip()
+                    ocl = _parse_clauses(opt_body, ("label", "when", "params", "tooltip"), oln.num, self.source)
+                    # Leading token before 'label' is the option ID string
+                    id_raw = re.split(r"\s+label\s+", opt_body, maxsplit=1)[0].strip()
+                    if not id_raw or "label" not in ocl:
+                        raise BDGLSyntaxError(f"Invalid option syntax: {oln.text!r}", oln.num, self.source)
+                    opt_obj: dict[str, Any] = {
+                        "id": _unquote(id_raw),
+                        "label_key": _unquote(ocl["label"]),
+                    }
+                    if "when" in ocl:
+                        opt_obj["when"] = self._compile_expr(ocl["when"], oln.num)
+                    if "params" in ocl:
+                        opt_obj["params"] = self._compile_expr(ocl["params"], oln.num)
+                    if "tooltip" in ocl:
+                        opt_obj["tooltip_key"] = _unquote(ocl["tooltip"])
+                    options.append(opt_obj)
+                body["options"] = options
+            elif "options_expr" not in body:
+                raise BDGLSyntaxError("prompt_choice must either end with ':' and indented options, or specify 'options <expr>'", ln.num, self.source)
+            return {"prompt_choice": body}
 
-        # prompt_select_node into var [ref "..."] title "..." text "..." nodes <expr>
-        if m := re.match(
-            r"^prompt_select_node\s+into\s+([A-Za-z_][A-Za-z0-9_]*)"
-            r"(?:\s+ref\s+(" + _STRING_LIT + r"))?"
-            r"\s+title\s+(" + _STRING_LIT + r")"
-            r"\s+text\s+(" + _STRING_LIT + r")"
-            r"\s+nodes\s+(.+)$",
-            t,
-        ):
-            return {
-                "prompt_select_node": {
-                    "into": m.group(1),
-                    "ref": _unquote(m.group(2)) if m.group(2) else None,
-                    "title_key": _unquote(m.group(3)),
-                    "text_key": _unquote(m.group(4)),
-                    "allowed_nodes": self._compile_expr(m.group(5), ln.num),
-                }
+        # prompt_select_node into var [ref "..."] [params <expr>] [meta <expr>] title "..." text "..." nodes <expr>
+        if t.startswith("prompt_select_node "):
+            cl = _parse_clauses(t[len("prompt_select_node ") :].strip(), ("into", "ref", "title", "text", "nodes", "params", "meta"), ln.num, self.source)
+            if not cl.get("into") or not cl.get("title") or not cl.get("text") or "nodes" not in cl:
+                raise BDGLSyntaxError(f"Invalid prompt_select_node syntax: {t!r}", ln.num, self.source)
+            body = {
+                "into": cl["into"],
+                "ref": _unquote(cl["ref"]) if "ref" in cl else None,
+                "title_key": _unquote(cl["title"]),
+                "text_key": _unquote(cl["text"]),
+                "allowed_nodes": self._compile_expr(cl["nodes"], ln.num),
             }
+            if "params" in cl:
+                body["params"] = self._compile_expr(cl["params"], ln.num)
+            if "meta" in cl:
+                body["meta"] = self._compile_expr(cl["meta"], ln.num)
+            return {"prompt_select_node": body}
 
-        # prompt_select_entity into var [ref "..."] title "..." text "..." candidates <expr>
-        if m := re.match(
-            r"^prompt_select_entity\s+into\s+([A-Za-z_][A-Za-z0-9_]*)"
-            r"(?:\s+ref\s+(" + _STRING_LIT + r"))?"
-            r"\s+title\s+(" + _STRING_LIT + r")"
-            r"\s+text\s+(" + _STRING_LIT + r")"
-            r"\s+candidates\s+(.+)$",
-            t,
-        ):
-            return {
-                "prompt_select_entity": {
-                    "into": m.group(1),
-                    "ref": _unquote(m.group(2)) if m.group(2) else None,
-                    "title_key": _unquote(m.group(3)),
-                    "text_key": _unquote(m.group(4)),
-                    "candidates": self._compile_expr(m.group(5), ln.num),
-                }
+        # prompt_select_entity into var [ref "..."] [params <expr>] [meta <expr>] title "..." text "..." candidates <expr>
+        if t.startswith("prompt_select_entity "):
+            cl = _parse_clauses(t[len("prompt_select_entity ") :].strip(), ("into", "ref", "title", "text", "candidates", "params", "meta"), ln.num, self.source)
+            if not cl.get("into") or not cl.get("title") or not cl.get("text") or "candidates" not in cl:
+                raise BDGLSyntaxError(f"Invalid prompt_select_entity syntax: {t!r}", ln.num, self.source)
+            body = {
+                "into": cl["into"],
+                "ref": _unquote(cl["ref"]) if "ref" in cl else None,
+                "title_key": _unquote(cl["title"]),
+                "text_key": _unquote(cl["text"]),
+                "candidates": self._compile_expr(cl["candidates"], ln.num),
             }
+            if "params" in cl:
+                body["params"] = self._compile_expr(cl["params"], ln.num)
+            if "meta" in cl:
+                body["meta"] = self._compile_expr(cl["meta"], ln.num)
+            return {"prompt_select_entity": body}
 
-        # prompt_amount into var [ref "..."] title "..." text "..." min <expr> max <expr>
-        if m := re.match(
-            r"^prompt_amount\s+into\s+([A-Za-z_][A-Za-z0-9_]*)"
-            r"(?:\s+ref\s+(" + _STRING_LIT + r"))?"
-            r"\s+title\s+(" + _STRING_LIT + r")"
-            r"\s+text\s+(" + _STRING_LIT + r")"
-            r"\s+min\s+(.+?)\s+max\s+(.+)$",
-            t,
-        ):
-            return {
-                "prompt_amount": {
-                    "into": m.group(1),
-                    "ref": _unquote(m.group(2)) if m.group(2) else None,
-                    "title_key": _unquote(m.group(3)),
-                    "text_key": _unquote(m.group(4)),
-                    "min": self._compile_expr(m.group(5), ln.num),
-                    "max": self._compile_expr(m.group(6), ln.num),
-                }
+        # prompt_amount into var [ref "..."] [params <expr>] [meta <expr>] title "..." text "..." min <expr> max <expr>
+        if t.startswith("prompt_amount "):
+            cl = _parse_clauses(t[len("prompt_amount ") :].strip(), ("into", "ref", "title", "text", "min", "max", "params", "meta"), ln.num, self.source)
+            if not cl.get("into") or not cl.get("title") or not cl.get("text") or "min" not in cl or "max" not in cl:
+                raise BDGLSyntaxError(f"Invalid prompt_amount syntax: {t!r}", ln.num, self.source)
+            body = {
+                "into": cl["into"],
+                "ref": _unquote(cl["ref"]) if "ref" in cl else None,
+                "title_key": _unquote(cl["title"]),
+                "text_key": _unquote(cl["text"]),
+                "min": self._compile_expr(cl["min"], ln.num),
+                "max": self._compile_expr(cl["max"], ln.num),
             }
+            if "params" in cl:
+                body["params"] = self._compile_expr(cl["params"], ln.num)
+            if "meta" in cl:
+                body["meta"] = self._compile_expr(cl["meta"], ln.num)
+            return {"prompt_amount": body}
 
         # let name = expr
         if m := re.match(r"^let\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", t):
@@ -333,6 +401,19 @@ class _BDGLCompiler:
         # add target += expr
         if m := re.match(r"^add\s+([A-Za-z_][A-Za-z0-9_.]*)\s*\+=\s*(.+)$", t):
             return {"add": {"target": m.group(1), "value": self._compile_expr(m.group(2), ln.num)}}
+
+        # set_key target_path, key_expr, val_expr
+        if t.startswith("set_key "):
+            pieces = _split_top_level_commas(t[len("set_key ") :])
+            if len(pieces) != 3 or not re.match(r"^[A-Za-z_][A-Za-z0-9_.]*$", pieces[0]):
+                raise BDGLSyntaxError(f"Expected 'set_key target, key_expr, value_expr': {t!r}", ln.num, self.source)
+            return {
+                "set_key": {
+                    "target": pieces[0],
+                    "key": self._compile_expr(pieces[1], ln.num),
+                    "value": self._compile_expr(pieces[2], ln.num),
+                }
+            }
 
         # add_tag / remove_tag target, "tag"
         if m := re.match(r"^(add_tag|remove_tag)\s+(.+?)\s*,\s*(.+)$", t):
@@ -400,12 +481,22 @@ class _BDGLCompiler:
         if m := re.match(r"^transfer\s+(.+?)\s+to\s+(.+)$", t):
             return {"transfer_zone": {"entity": self._compile_expr(m.group(1), ln.num), "to": self._compile_expr(m.group(2), ln.num)}}
 
-        # schedule when proc_name [with {...}]
-        if m := re.match(r"^schedule\s+(" + _STRING_LIT + r"|[A-Za-z_][A-Za-z0-9_:]*)\s+([A-Za-z_][A-Za-z0-9_.]*)(?:\s+with\s+(.+))?$", t):
+        # schedule when proc_name [priority <expr>] [with {...}]
+        if m := re.match(
+            r"^schedule\s+(" + _STRING_LIT + r"|[A-Za-z_][A-Za-z0-9_:]*)\s+([A-Za-z_][A-Za-z0-9_.]*)"
+            r"(?:\s+priority\s+(-?\d+))?(?:\s+with\s+(.+))?$",
+            t,
+        ):
             payload = {"when": _unquote(m.group(1)), "proc": m.group(2)}
-            if m.group(3):
-                payload["args"] = self._compile_expr(m.group(3), ln.num)
+            if m.group(3) is not None:
+                payload["priority"] = int(m.group(3))
+            if m.group(4):
+                payload["args"] = self._compile_expr(m.group(4), ln.num)
             return {"schedule": payload}
+
+        # run_scheduled when_expr
+        if t.startswith("run_scheduled "):
+            return {"run_scheduled": {"when": self._compile_expr(t[len("run_scheduled ") :], ln.num)}}
 
         # fire hook_name [with expr]
         if m := re.match(r"^fire\s+(" + _STRING_LIT + r"|[A-Za-z_][A-Za-z0-9_.]*)(?:\s+with\s+(.+))?$", t):
@@ -415,7 +506,7 @@ class _BDGLCompiler:
             return {"fire_hook": payload}
 
         # call proc(arg=val, ...) [into var]
-        if m := re.match(r"^call\s+([A-Za-z_][A-Za-z0-9_.]*)\s*\(([^)]*)\)(?:\s+into\s+([A-Za-z_][A-Za-z0-9_]*))?$", t):
+        if m := re.match(r"^call\s+([A-Za-z_][A-Za-z0-9_.]*)\s*\((.*)\)(?:\s+into\s+([A-Za-z_][A-Za-z0-9_]*))?$", t):
             args_map: dict[str, Any] = {}
             raw_args = m.group(2).strip()
             if raw_args:

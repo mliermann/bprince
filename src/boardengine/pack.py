@@ -251,9 +251,22 @@ def _collect_refs_in_ops(
                 for opt in body.get("options", []):
                     if isinstance(opt.get("label_key"), str):
                         locale_refs.add(opt["label_key"])
+                    if isinstance(opt.get("tooltip_key"), str):
+                        locale_refs.add(opt["tooltip_key"])
                     _scan_expr(opt.get("when"))
+                    _scan_expr(opt.get("params"))
+                _scan_expr(body.get("params"))
+                _scan_expr(body.get("meta"))
+                _scan_expr(body.get("options_expr"))
                 _scan_expr(body.get("allowed_nodes"))
                 _scan_expr(body.get("candidates"))
+                _scan_expr(body.get("min"))
+                _scan_expr(body.get("max"))
+            elif op == "run_scheduled":
+                _scan_expr(body.get("when"))
+            elif op == "set_key":
+                _scan_expr(body.get("key"))
+                _scan_expr(body.get("value"))
             elif op == "if":
                 _scan_expr(body.get("cond"))
                 _collect_refs_in_ops(body.get("then", []), proc_refs, locale_refs, archetype_refs, table_refs)
@@ -376,6 +389,7 @@ def load_pack(path: str | Path, overlays: list[str] | None = None) -> CompiledPa
         "phases": phases,
         "hooks": hooks,
         "locales": locales,
+        "ui_layout": ui_layout,
     }
     if selected:
         merged_doc = apply_overlays(merged_doc, overlay_defs, selected)
@@ -398,7 +412,7 @@ def load_pack(path: str | Path, overlays: list[str] | None = None) -> CompiledPa
         hooks=merged_doc["hooks"],
         locales=merged_doc["locales"],
         overlays=overlay_defs,
-        ui_layout=ui_layout,
+        ui_layout=merged_doc.get("ui_layout", {}),
         license_text=license_text,
         golden_scenarios=golden_scenarios,
     )

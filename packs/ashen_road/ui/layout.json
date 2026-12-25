@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "board": {
+    "renderer": "hex_flat_odd_q",
+    "terrain_colors": {
+      "village": [210, 186, 120],
+      "plains": [182, 194, 124],
+      "forest": [76, 118, 78],
+      "hills": [154, 138, 108],
+      "ruins": [132, 124, 118],
+      "swamp": [94, 124, 108],
+      "shrine": [146, 174, 196],
+      "tower": [186, 126, 86]
+    },
+    "structure_badges": {
+      "settlement": "V",
+      "ruins": "R",
+      "shrine": "+",
+      "goal": "*"
+    },
+    "edge_styles": {
+      "road": { "color": [132, 94, 58], "width": 3 },
+      "river": { "color": [58, 130, 195], "width": 5 },
+      "bridge": { "color": [215, 175, 95], "width": 4 }
+    },
+    "actor_entity": "wanderer",
+    "actor_global": "hero_id",
+    "goal_tags": ["goal"]
+  },
+  "hud": {
+    "tracks": [
+      {
+        "label": "Day",
+        "expr": "str(turn) + ' / ' + str(globals.max_days)"
+      },
+      {
+        "label": "HP",
+        "expr": "str(find_by_id(globals.hero_id).stats.hp) + '/' + str(find_by_id(globals.hero_id).stats.max_hp)"
+      },
+      {
+        "label": "Supplies & Gold",
+        "expr": "str(find_by_id(globals.hero_id).stats.supplies) + ' sup | ' + format_num(find_by_id(globals.hero_id).stats.gold) + ' gp'"
+      },
+      {
+        "label": "Location",
+        "expr": "str(find_by_id(globals.hero_id).location_id) + ' (' + str(node(find_by_id(globals.hero_id).location_id).name) + ')'"
+      }
+    ],
+    "roster_zones": ["party", "inventory_solo"]
+  },
+  "autoplay": {
+    "goal_tags": ["goal"],
+    "goal_global": "goal_node",
+    "avoid_tags": ["hazard"],
+    "prefer_choices": ["light_beacon", "travel", "fight", "rest"],
+    "avoid_choices": ["evade"]
+  }
+}

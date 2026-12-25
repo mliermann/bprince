@@ -37,7 +37,8 @@ class GenericEngine:
 
     def __init__(self, pack: CompiledPack, *, gas_budget: int = 10_000) -> None:
         self.pack = pack
-        self.vm = RuleVM(pack, gas_budget=gas_budget)
+        eff_budget = max(gas_budget, int(pack.manifest.get("gas_budget", gas_budget)))
+        self.vm = RuleVM(pack, gas_budget=eff_budget)
 
     @classmethod
     def from_pack(cls, path: str | Path, *, overlays: list[str] | None = None, gas_budget: int = 10_000) -> GenericEngine:

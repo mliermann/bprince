@@ -1,0 +1,4 @@
+phase setup:
+    log info "Star Smuggler ruleset initialized"
+    prompt_choice into act ref "start" title "Campaign Ready" text "Begin Star Smuggler campaign":
+        option "start" label "Start Campaign"

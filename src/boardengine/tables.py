@@ -31,7 +31,7 @@ def _apply_bounds_policy(table_id: str, policy: dict[str, Any] | str, entries: d
     if mode == "default_zero":
         return 0
     if mode == "default":
-        return policy.get("value") if isinstance(policy, dict) else None
+        return policy.get("value", policy.get("default")) if isinstance(policy, dict) else None
     if mode == "clamp_split" and isinstance(policy, dict):
         num = int(key)
         if num < int(policy["min_key"]):
@@ -73,6 +73,8 @@ def lookup_table(table: dict[str, Any], key: Any, *, clamp_override: bool = Fals
         sk = str(key)
         if sk in entries:
             return entries[sk]
+        if "_" in entries:
+            return entries["_"]
         return _apply_bounds_policy(tid, policy, entries, key)
 
     if kind == "range":
@@ -108,16 +110,21 @@ def lookup_table_2d(table: dict[str, Any], row: Any, col: Any) -> Any:
     if kind != "matrix_2d":
         raise ValidationError(f"Table {tid!r} is kind {kind!r}, expected 'matrix_2d'")
     rows = table.get("entries", {})
+    policy = table.get("bounds_policy", "error")
     sr = str(row)
-    if sr not in rows:
+    if sr in rows:
+        row_map = rows[sr]
+    else:
         for pat, val in rows.items():
             if match_range_key(pat, row):
                 row_map = val
                 break
         else:
-            raise ValidationError(f"Row {row!r} not found in matrix_2d table {tid!r}")
-    else:
-        row_map = rows[sr]
+            mode = policy if isinstance(policy, str) else str(policy.get("mode", "error"))
+            if mode == "clamp":
+                row_map = _apply_bounds_policy(tid, "clamp", rows, row)
+            else:
+                raise ValidationError(f"Row {row!r} not found in matrix_2d table {tid!r}")
 
     sc = str(col)
     if sc in row_map:
@@ -125,4 +132,4 @@ def lookup_table_2d(table: dict[str, Any], row: Any, col: Any) -> Any:
     for pat, val in row_map.items():
         if match_range_key(pat, col):
             return val
-    return _apply_bounds_policy(f"{tid}[{sr}]", table.get("bounds_policy", "error"), row_map, col)
+    return _apply_bounds_policy(f"{tid}[{sr}]", policy, row_map, col)
