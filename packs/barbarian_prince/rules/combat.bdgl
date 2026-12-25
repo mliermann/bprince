@@ -1,0 +1,19 @@
+# Barbarian Prince Combat & Damage Rules (.bdgl)
+
+proc start_combat(prince, enemies):
+    log combat "log.combat_start"
+    cue "sfx:combat_start"
+    while true max 10:
+        roll 2d6 into pr reason "combat_prince_roll"
+        let p_atk = prince.stats.cs + pr
+        let e_atk = 8
+        if p_atk >= e_atk:
+            log combat "log.combat_hit" {"atk": p_atk}
+            cue "sfx:sword_hit"
+            end_game victory reason "combat.victory"
+        else:
+            log combat "log.combat_miss" {"atk": p_atk}
+            cue "sfx:sword_miss"
+            add prince.stats.end += -1
+            if prince.stats.end <= 0:
+                end_game defeat reason "loss.combat_slain"

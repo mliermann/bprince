@@ -1,0 +1,9 @@
+# Barbarian Prince Narrative Events Catalog (.bdgl)
+
+proc trigger_narrative_event(prince, event_id):
+    log info "log.narrative_event" {"event": event_id}
+    prompt_choice into choice ref event_id title "Narrative Event {event_id}" text "Make your choice:":
+        option "continue" label "Continue Journey"
+    match choice:
+        "continue":
+            log info "log.resumed"

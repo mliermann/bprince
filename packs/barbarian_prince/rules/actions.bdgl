@@ -1,0 +1,16 @@
+# Barbarian Prince Actions & Settlement Rules (.bdgl)
+
+proc hire_follower(prince):
+    prompt_choice into h_choice ref "r210" title "Hire Follower" text "Select hireling candidate:":
+        option "porter" label "Hired Porter (0.5 gp/day)"
+        option "swordsman" label "Mercenary Swordsman (2 gp/day)"
+        option "decline" label "Decline Hiring"
+    match h_choice:
+        "porter":
+            spawn follower into "party" at prince.location_id as p with {"stats": {"cs": 1, "end": 3, "wage": 0.5}, "data": {"name": "Porter"}}
+            log info "log.hired_porter"
+        "swordsman":
+            spawn follower into "party" at prince.location_id as s with {"stats": {"cs": 4, "end": 5, "wage": 2}, "data": {"name": "Swordsman"}}
+            log info "log.hired_swordsman"
+        "decline":
+            log info "log.hired_none"

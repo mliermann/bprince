@@ -1,4 +1,96 @@
+# Barbarian Prince — Main Campaign Loop & Daily Phase Dispatcher (.bdgl)
+
 phase setup:
-    log info "Barbarian Prince ruleset initialized"
-    prompt_choice into act ref "start" title "Campaign Ready" text "Begin Barbarian Prince campaign":
-        option "start" label "Start Campaign"
+    spawn prince into "party" at "1010" as prince with {"stats": {"cs": 8, "max_end": 9, "end": 9, "wealth_code": 2, "wit": 4, "load_used": 0}, "data": {"name": "Cal Arath"}}
+    set globals.prince_id = prince
+    set globals.week = 1
+    set globals.wday = 1
+    set globals.day = 1
+    set globals.food = 10
+    set globals.gold = 50
+    set globals.wit = 4
+    set globals.victory_goal = 500
+    log info "log.welcome" {"name": "Cal Arath"}
+    call campaign_loop(prince=prince)
+
+proc campaign_loop(prince):
+    while true max 70:
+        if globals.day > 70:
+            end_game defeat reason "loss.time_expired"
+        if prince.stats.end <= 0:
+            end_game defeat reason "loss.prince_slain"
+
+        prompt_choice into act ref "r203" title "Daily Action (r203)" text "Choose your daily action:":
+            option "travel" label "Travel / Move" when prince.stats.end > 0
+            option "rest" label "Rest and Camp (r222)" when prince.stats.end > 0
+            option "audience" label "Seek Audience / Trade (r208)" when node_has_tag(prince.location_id, "settlement")
+            option "search" label "Search Ruins / Cache (r214)" when node_has_tag(prince.location_id, "ruins") or node_has_tag(prince.location_id, "temple")
+
+        match act:
+            "travel":
+                call travel_procedure(prince=prince)
+            "rest":
+                call rest_procedure(prince=prince)
+            "audience":
+                call audience_procedure(prince=prince)
+            "search":
+                call search_procedure(prince=prince)
+
+        call evening_upkeep(prince=prince)
+        call check_end_of_day(prince=prince)
+        add globals.day += 1
+        add globals.wday += 1
+        if globals.wday > 7:
+            set globals.wday = 1
+            add globals.week += 1
+
+proc travel_procedure(prince):
+    prompt_select_node into dest ref "r204" title "Travel (r204)" text "Choose adjacent hex to travel to:" nodes neighbors(prince.location_id)
+    move prince to dest
+    roll 1d6 into r reason "r207_lost"
+    let terrain = node(dest).terrain
+    let lost = lookup("r207_travel", terrain)
+    if r <= lost:
+        log warning "log.lost" {"hex": dest}
+    else:
+        log info "log.travel_success" {"hex": dest}
+    call resolve_hex_event(prince=prince, hex=dest)
+
+proc rest_procedure(prince):
+    add prince.stats.end += 1
+    if prince.stats.end > prince.stats.max_end:
+        set prince.stats.end = prince.stats.max_end
+    log info "log.rested" {"end": prince.stats.end}
+    cue "sfx:camp_rest"
+
+proc audience_procedure(prince):
+    roll 2d6 into r reason "r209_audience"
+    log info "log.audience_result" {"roll": r}
+    prompt_choice into choice ref "r209" title "Audience / Settlement" text "Negotiate or trade:":
+        option "trade" label "Trade / Buy Food & Supplies"
+        option "leave" label "Leave Settlement"
+    match choice:
+        "trade":
+            add globals.food += 3
+            add globals.gold += -10
+            log info "log.bought_supplies"
+
+proc search_procedure(prince):
+    roll 1d6 into r reason "r214_search"
+    if r >= 5:
+        add globals.gold += 25
+        log info "log.found_treasure" {"gold": 25}
+        cue "sfx:coin_gain"
+    else:
+        log info "log.search_empty"
+
+proc evening_upkeep(prince):
+    if globals.food >= 1:
+        add globals.food += -1
+    else:
+        add prince.stats.end += -1
+        log warning "log.starvation"
+
+proc check_end_of_day(prince):
+    if globals.gold >= globals.victory_goal:
+        end_game victory reason "win.gold_threshold"

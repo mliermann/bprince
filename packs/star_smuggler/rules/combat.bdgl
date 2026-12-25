@@ -1,0 +1,15 @@
+# Star Smuggler Combat Rules (.bdgl)
+
+proc ship_combat(duke):
+    log combat "log.ship_combat_start"
+    cue "sfx:combat_start"
+    roll 2d6 into r reason "gunnery_roll"
+    if r >= 7:
+        log combat "log.ship_victory"
+        cue "sfx:victory"
+    else:
+        log combat "log.ship_hit"
+        cue "sfx:sword_hit"
+        add globals.hull += -1
+        if globals.hull <= 0:
+            end_game defeat reason "loss.ship_destroyed"

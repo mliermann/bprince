@@ -1,0 +1,14 @@
+# Star Smuggler Events Rules (.bdgl)
+
+proc trigger_encounter(duke):
+    roll 2d6 into er reason "ss_encounter"
+    log info "log.encounter" {"roll": er}
+    prompt_choice into resp ref "ss_enc" title "Deep Space Encounter" text "Patrol vessel intercepted. How do you respond?":
+        option "bribe" label "Bribe Patrol (200 Sees)"
+        option "evade" label "Evade via Hyperdrive"
+    match resp:
+        "bribe":
+            add globals.gold += -200
+            log info "log.bribed"
+        "evade":
+            log info "log.evaded"

@@ -1,0 +1,19 @@
+# Barbarian Prince Travel & Movement Rules (.bdgl)
+
+proc resolve_hex_event(prince, hex):
+    roll 2d6 into ev_roll reason "e001_event_roll"
+    log info "log.event_trigger" {"roll": ev_roll}
+    prompt_choice into resp ref "e001" title "Encounter in Hex {hex}" text "An event occurs in this wilderness. How do you respond?":
+        option "avoid" label "Avoid / Bypass Encounter"
+        option "investigate" label "Investigate and Approach"
+    match resp:
+        "investigate":
+            roll 1d6 into ir reason "event_outcome"
+            if ir >= 4:
+                add globals.gold += 15
+                log info "log.event_treasure" {"gold": 15}
+                cue "sfx:coin_gain"
+            else:
+                log info "log.event_peaceful"
+        "avoid":
+            log info "log.event_avoided"

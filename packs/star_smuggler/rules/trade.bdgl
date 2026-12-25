@@ -1,0 +1,18 @@
+# Star Smuggler Trade & Banking Rules (.bdgl)
+
+proc trade_procedure(duke):
+    prompt_choice into choice ref "ss_trade" title "Station Commerce" text "Select financial action:":
+        option "pay_interest" label "Pay Bank Loan Interest"
+        option "sell_cargo" label "Sell Cargo (500 Sees)"
+        option "market" label "Browse Planetary Market"
+    match choice:
+        "pay_interest":
+            add globals.loan_principal += -1000
+            log info "log.paid_loan"
+            cue "sfx:coin_gain"
+        "sell_cargo":
+            add globals.gold += 500
+            log info "log.sold_cargo"
+            cue "sfx:coin_gain"
+        "market":
+            log info "log.browsed_market"

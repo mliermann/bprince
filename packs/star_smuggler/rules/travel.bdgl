@@ -1,0 +1,17 @@
+# Star Smuggler Travel & Hyperjump Rules (.bdgl)
+
+proc travel_procedure(duke):
+    prompt_select_node into dest ref "ss_travel" title "Starship Navigation" text "Choose destination node or system:" nodes neighbors(duke.location_id)
+    move duke to dest
+    log info "log.travel" {"dest": dest}
+    cue "sfx:footstep"
+    call resolve_system_event(duke=duke, node=dest)
+
+proc resolve_system_event(duke, node):
+    roll 1d6 into r reason "system_event"
+    if r >= 5:
+        add globals.gold += 500
+        log info "log.smuggling_profit" {"profit": 500}
+        cue "sfx:coin_gain"
+    else:
+        log info "log.calm_transit"
