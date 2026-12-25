@@ -28,9 +28,15 @@ def discover_packs(packs_root: Path | None = None, extra_paths: list[Path] | Non
     roots: list[Path] = []
     if packs_root and packs_root.is_dir():
         roots.append(packs_root)
-    default_root = Path(__file__).resolve().parents[3] / "packs"
-    if default_root.is_dir() and default_root not in roots:
-        roots.append(default_root)
+
+    for r_cand in (
+        Path.cwd() / "packs",
+        Path.cwd(),
+        Path(__file__).resolve().parents[3] / "packs",
+        Path(__file__).resolve().parents[2] / "packs",
+    ):
+        if r_cand.is_dir() and r_cand not in roots:
+            roots.append(r_cand)
 
     candidates: list[Path] = []
     for r in roots:

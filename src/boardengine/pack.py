@@ -282,9 +282,22 @@ def _collect_refs_in_ops(
                 _scan_expr(body)
 
 
+def _resolve_pack_path(path: str | Path) -> Path:
+    p = Path(path)
+    if p.exists():
+        return p
+    alt1 = Path("packs") / path
+    if alt1.exists():
+        return alt1
+    alt2 = Path(__file__).resolve().parents[2] / path
+    if alt2.exists():
+        return alt2
+    return p
+
+
 def load_pack(path: str | Path, overlays: list[str] | None = None) -> CompiledPack:
     """Load, pre-flight check, compile (.bdgl -> JSON IR), patch overlays, and validate a pack."""
-    p = Path(path)
+    p = _resolve_pack_path(path)
     with _PackReader(p) as reader:
         manifest, _checked = _preflight_manifest(reader)
         files = manifest["files"]
@@ -469,7 +482,7 @@ def validate_compiled_pack(pack: CompiledPack) -> ValidationReport:
 
 def validate_pack(path: str | Path, overlays: list[str] | None = None) -> ValidationReport:
     """Validate a pack directory or .zip/.bgpack archive without throwing on validation errors."""
-    p = Path(path)
+    p = _resolve_pack_path(path)
     try:
         with _PackReader(p) as reader:
             _manifest, checked = _preflight_manifest(reader)
