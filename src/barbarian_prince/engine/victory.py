@@ -6,9 +6,60 @@ from .data_loader import GameData
 from .state import GameState
 
 
+def build_campaign_summary(state: GameState, outcome_type: str, primary_reason: str) -> str:
+    status_title = "VICTORY ACHIEVED" if outcome_type == "victory" else "CAMPAIGN DEFEAT"
+    
+    encounter_types: dict[str, int] = {}
+    enemies_encountered: dict[str, int] = {}
+    fights_won = 0
+    fights_lost = 0
+    enslaved_count = 0
+    
+    for entry in state.log:
+        msg = entry.message.lower()
+        cat = entry.category
+        if entry.ref_id and entry.ref_id.startswith("e"):
+            rtype = entry.ref_id
+            encounter_types[rtype] = encounter_types.get(rtype, 0) + 1
+        for ename in ("goblin", "orc", "bandit", "wolf", "troll", "spectre", "dragon", "giant", "harpy", "undead"):
+            if ename in msg:
+                enemies_encountered[ename.capitalize()] = enemies_encountered.get(ename.capitalize(), 0) + 1
+        if cat == "combat":
+            if "victory" in msg or "slays" in msg or "rout" in msg or "defeats" in msg:
+                fights_won += 1
+            elif "wounded" in msg or "slain" in msg or "takes" in msg or "damage" in msg:
+                fights_lost += 1
+        if "slave" in msg or "enslaved" in msg or "wizard" in msg or "imprisoned" in msg:
+            enslaved_count += 1
+
+    enc_summary = ", ".join(f"{k} (x{v})" for k, v in list(encounter_types.items())[:6]) or "None logged"
+    enemy_summary = ", ".join(f"{k} (x{v})" for k, v in enemies_encountered.items()) or "None recorded"
+    party_roster = ", ".join(f"{ch.name} (CS {ch.effective_cs}, END {ch.current_endurance}/{ch.effective_endurance})" for ch in state.party) or "None"
+
+    week = ((state.day - 1) // 7) + 1
+    wday = ((state.day - 1) % 7) + 1
+
+    narrative = [
+        f"=== {status_title} ===",
+        f"• End State: {primary_reason}",
+        f"• Duration: Day {state.day} of 70 (Week {week}, Day {wday})",
+        f"• Final Treasury: {state.gold:g} gold pieces | Food Rations: {state.food}",
+        f"• Final Location: Hex {state.current_hex}",
+        f"",
+        f"CONDENSED CAMPAIGN LOG SUMMARY:",
+        f"• Surviving Party: {party_roster}",
+        f"• Active Mounts: {len(state.mounts)} | Cached Stashes: {len(state.caches)}",
+        f"• Key Narrative Encounters: {enc_summary}",
+        f"• Enemies Encountered: {enemy_summary}",
+        f"• Combat Record: {fights_won} Victory/Rout(s), {fights_lost} Wound/Defeat(s)",
+        f"• Times Enslaved / Imprisoned: {enslaved_count}",
+    ]
+    return "\n".join(narrative)
+
+
 def trigger_victory(state: GameState, reason: str, ref_id: str | None = None) -> None:
     state.outcome = "victory"
-    state.outcome_reason = reason
+    state.outcome_reason = build_campaign_summary(state, "victory", reason)
     state.phase = "ended"
     state.pending_prompt = None
     state.continuation_stack.clear()
@@ -17,7 +68,7 @@ def trigger_victory(state: GameState, reason: str, ref_id: str | None = None) ->
 
 def trigger_defeat(state: GameState, reason: str, ref_id: str | None = None) -> None:
     state.outcome = "defeat"
-    state.outcome_reason = reason
+    state.outcome_reason = build_campaign_summary(state, "defeat", reason)
     state.phase = "ended"
     state.pending_prompt = None
     state.continuation_stack.clear()
