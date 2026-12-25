@@ -1,0 +1,605 @@
+{
+  "schema_version": 1,
+  "digitization_status": "initial_pass_verify_with_bp_map_editor",
+  "rivers": [
+    {
+      "a": "1401",
+      "b": "1402",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "1301",
+      "b": "1302",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "1201",
+      "b": "1302",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "1201",
+      "b": "1202",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "1101",
+      "b": "1102",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "1001",
+      "b": "1102",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0902",
+      "b": "1002",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0802",
+      "b": "0902",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0702",
+      "b": "0802",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0601",
+      "b": "0702",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0502",
+      "b": "0602",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0402",
+      "b": "0502",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0302",
+      "b": "0402",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0202",
+      "b": "0302",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "0102",
+      "b": "0202",
+      "type": "river",
+      "name": "Tragoth",
+      "has_bridge": false
+    },
+    {
+      "a": "1302",
+      "b": "1303",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1202",
+      "b": "1303",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1103",
+      "b": "1203",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1003",
+      "b": "1103",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1004",
+      "b": "1104",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1005",
+      "b": "1105",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0906",
+      "b": "1006",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0807",
+      "b": "0907",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0707",
+      "b": "0807",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0708",
+      "b": "0808",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0609",
+      "b": "0709",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0610",
+      "b": "0710",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0510",
+      "b": "0610",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0411",
+      "b": "0511",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0312",
+      "b": "0412",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0213",
+      "b": "0313",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0113",
+      "b": "0213",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0810",
+      "b": "0910",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0811",
+      "b": "0911",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0812",
+      "b": "0912",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0912",
+      "b": "1012",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0913",
+      "b": "1013",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0914",
+      "b": "1014",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0915",
+      "b": "1015",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "0916",
+      "b": "1016",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1017",
+      "b": "1117",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1017",
+      "b": "1118",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1018",
+      "b": "1118",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1119",
+      "b": "1219",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1120",
+      "b": "1220",
+      "type": "river",
+      "name": "Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1221",
+      "b": "1321",
+      "type": "river",
+      "name": "Greater Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1321",
+      "b": "1421",
+      "type": "river",
+      "name": "Greater Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1322",
+      "b": "1422",
+      "type": "river",
+      "name": "Greater Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1423",
+      "b": "1523",
+      "type": "river",
+      "name": "Greater Nesser",
+      "has_bridge": false
+    },
+    {
+      "a": "1417",
+      "b": "1418",
+      "type": "river",
+      "name": "Dienstal Branch",
+      "has_bridge": false
+    },
+    {
+      "a": "1318",
+      "b": "1418",
+      "type": "river",
+      "name": "Dienstal Branch",
+      "has_bridge": false
+    },
+    {
+      "a": "1318",
+      "b": "1319",
+      "type": "river",
+      "name": "Dienstal Branch",
+      "has_bridge": true
+    },
+    {
+      "a": "1219",
+      "b": "1319",
+      "type": "river",
+      "name": "Dienstal Branch",
+      "has_bridge": false
+    },
+    {
+      "a": "1814",
+      "b": "1914",
+      "type": "river",
+      "name": "Largos",
+      "has_bridge": false
+    },
+    {
+      "a": "1715",
+      "b": "1815",
+      "type": "river",
+      "name": "Largos",
+      "has_bridge": false
+    },
+    {
+      "a": "1616",
+      "b": "1716",
+      "type": "river",
+      "name": "Largos",
+      "has_bridge": false
+    }
+  ],
+  "roads": [
+    {
+      "a": "0109",
+      "b": "0209",
+      "type": "road"
+    },
+    {
+      "a": "0208",
+      "b": "0209",
+      "type": "road"
+    },
+    {
+      "a": "0207",
+      "b": "0208",
+      "type": "road"
+    },
+    {
+      "a": "1009",
+      "b": "1010",
+      "type": "road"
+    },
+    {
+      "a": "1010",
+      "b": "1011",
+      "type": "road"
+    },
+    {
+      "a": "1011",
+      "b": "1112",
+      "type": "road"
+    },
+    {
+      "a": "1112",
+      "b": "1212",
+      "type": "road"
+    },
+    {
+      "a": "1212",
+      "b": "1313",
+      "type": "road"
+    },
+    {
+      "a": "1313",
+      "b": "1314",
+      "type": "road"
+    },
+    {
+      "a": "1415",
+      "b": "1516",
+      "type": "road"
+    },
+    {
+      "a": "1416",
+      "b": "1516",
+      "type": "road"
+    },
+    {
+      "a": "1317",
+      "b": "1416",
+      "type": "road"
+    },
+    {
+      "a": "1317",
+      "b": "1318",
+      "type": "road"
+    },
+    {
+      "a": "1318",
+      "b": "1319",
+      "type": "road"
+    },
+    {
+      "a": "1420",
+      "b": "1520",
+      "type": "road"
+    },
+    {
+      "a": "1520",
+      "b": "1620",
+      "type": "road"
+    },
+    {
+      "a": "1620",
+      "b": "1720",
+      "type": "road"
+    },
+    {
+      "a": "1821",
+      "b": "1922",
+      "type": "road"
+    },
+    {
+      "a": "1922",
+      "b": "1923",
+      "type": "road"
+    },
+    {
+      "a": "1720",
+      "b": "1819",
+      "type": "road"
+    },
+    {
+      "a": "1819",
+      "b": "1919",
+      "type": "road"
+    },
+    {
+      "a": "1919",
+      "b": "2018",
+      "type": "road"
+    },
+    {
+      "a": "2017",
+      "b": "2018",
+      "type": "road"
+    },
+    {
+      "a": "1911",
+      "b": "1912",
+      "type": "road"
+    },
+    {
+      "a": "1910",
+      "b": "1911",
+      "type": "road"
+    },
+    {
+      "a": "1905",
+      "b": "1906",
+      "type": "road"
+    },
+    {
+      "a": "1905",
+      "b": "2004",
+      "type": "road"
+    },
+    {
+      "a": "1516",
+      "b": "1615",
+      "type": "road"
+    },
+    {
+      "a": "1714",
+      "b": "1813",
+      "type": "road"
+    },
+    {
+      "a": "0216",
+      "b": "0317",
+      "type": "road"
+    },
+    {
+      "a": "0317",
+      "b": "0318",
+      "type": "road"
+    },
+    {
+      "a": "0318",
+      "b": "0319",
+      "type": "road"
+    },
+    {
+      "a": "0420",
+      "b": "0421",
+      "type": "road"
+    },
+    {
+      "a": "0421",
+      "b": "0422",
+      "type": "road"
+    },
+    {
+      "a": "0323",
+      "b": "0422",
+      "type": "road"
+    },
+    {
+      "a": "0420",
+      "b": "0520",
+      "type": "road"
+    },
+    {
+      "a": "0520",
+      "b": "0620",
+      "type": "road"
+    },
+    {
+      "a": "0718",
+      "b": "0719",
+      "type": "road"
+    },
+    {
+      "a": "0718",
+      "b": "0817",
+      "type": "road"
+    },
+    {
+      "a": "0820",
+      "b": "0821",
+      "type": "road"
+    },
+    {
+      "a": "0821",
+      "b": "0922",
+      "type": "road"
+    }
+  ]
+}

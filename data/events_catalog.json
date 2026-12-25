@@ -1,0 +1,375 @@
+{
+  "schema_version": 1,
+  "license_notice": "Copyright Reaper Miniatures. Distributed free of charge under the April 21, 2003 Dwarfstar Distribution Agreement (docs/DWARFSTAR_AGREEMENT.txt).",
+  "events": {
+    "e001": {
+      "title": "The Adventure Begins",
+      "category": "start",
+      "text": "Evil events have overtaken your Northlands Kingdom. Your father, the old king, is dead - assassinated by rivals to the throne. These usurpers now hold the palace with their mercenary royal guard. You have escaped, and must collect 500 gold pieces to raise a force to smash them and retake your heritage. Furthermore, the usurpers have powerful friends overseas. If you can't return to take them out in ten weeks, their allies will arm and you will lose your kingdom forever. To escape the mercenary and royal guard, your loyal body servant Ogab smuggled you into a merchant caravan to the southern border. Roll one die to see where the caravan takes you: 1-Ogon (0101); 2-hex 0701; 3-Ruins of Jakor's Keep (0801); 4-hex 1301; 5-Weshor (1501); 6-hex 1801."
+    },
+    "e002": {
+      "title": "Mercenary Royal Guardsmen",
+      "category": "encounter",
+      "text": "Roll one die, subtract three (-3), then add one (+1) if you are in Ogon (0101) or Weshor (1501). If the result is one (1) or more, this event occurs. Mercenary thugs, dressed by the usurpers as their royal guardsmen, are riding toward you! Roll one die for the number of men, each of which has combat skill 5, endurance 4, wealth 4.",
+      "unit": {"name": "Royal Guardsman", "cs": 5, "end": 4, "wealth": 4, "count": "1d6", "mounted": true},
+      "matrix": {
+        "negotiate": {"1": "r327", "2": "r328", "3": "r329", "4": "r323:15", "5": "r323:25", "6": "r306"},
+        "evade":     {"1": "r307", "2": "r306", "3": "r304", "4": "r318", "5": "r311", "6": "r312", "7": "r312"},
+        "fight":     {"1": "r300", "2": "r301", "3": "r303", "4": "r304", "5": "r305", "6": "r306"}
+      },
+      "mounted_evade_bonus": 1
+    },
+    "e003": {
+      "title": "Swordsman",
+      "category": "encounter",
+      "text": "You meet a swordsman adventurer. He is mounted on a horse with combat skill 6, endurance 6, and wealth 7. Sitting there on his horse he takes an active interest in your party.",
+      "unit": {"name": "Swordsman", "cs": 6, "end": 6, "wealth": 7, "count": "1", "mounted": true},
+      "matrix": {
+        "talk":  {"1": "r341", "2": "r341", "3": "r340", "4": "r339", "5": "r333", "6": "r332:10"},
+        "evade": {"1": "r312", "2": "r315", "3": "r317", "4": "r322:5", "5": "r325", "6": "r325"},
+        "fight": {"1": "r303", "2": "r304", "3": "r305", "4": "r306", "5": "r307", "6": "r308"}
+      }
+    },
+    "e004": {
+      "title": "Mercenary Band",
+      "category": "encounter",
+      "text": "You observe a small band of mercenaries approaching. The leader is mounted on a horse, with combat skill 6, endurance 6, wealth 50. Roll one die for the number of men with him, each having combat skill 5, endurance 4, wealth 4. Troopers are mounted if there are one or two, on foot otherwise.",
+      "matrix": {
+        "talk":  {"1": "r341", "2": "r332:20", "3": "r338", "4": "r339", "5": "r340", "6": "r306"},
+        "evade": {"1": "r319", "2": "r328", "3": "r329", "4": "r317", "5": "r327", "6": "r312"},
+        "fight": {"1": "r301", "2": "r302", "3": "r303", "4": "r304", "5": "r305", "6": "r306"}
+      },
+      "mounted_evade_bonus": 1
+    },
+    "e005": {
+      "title": "Amazons",
+      "category": "encounter",
+      "text": "You see a group of Amazon warriors approaching, all on foot. The number in the group is one die roll plus one (+1). All are combat skill 6, endurance 5, wealth 4. They are blood-sisters, and will always hire out together, serve together, and if any are abandoned or left behind all will desert you.",
+      "unit": {"name": "Amazon", "cs": 6, "end": 5, "wealth": 4, "count": "1d6+1", "group_bond": true},
+      "matrix": {
+        "talk":  {"1": "r341", "2": "r338", "3": "r339", "4": "r340", "5": "r327", "6": "r306"},
+        "evade": {"1": "r311", "2": "r314", "3": "r315", "4": "r319", "5": "r328", "6": "r317"},
+        "fight": {"1": "r302", "2": "r303", "3": "r304", "4": "r305", "5": "r306", "6": "r330"}
+      },
+      "strict_print_evade_4": "r119"
+    },
+    "e006": {
+      "title": "Dwarf",
+      "category": "encounter",
+      "text": "You encounter a Dwarf Warrior with combat skill 6, endurance 7, and wealth 21. First select one of the three options (talk, evade, fight). Then roll one die to see if he is alone or accompanied by friends.",
+      "matrix": {
+        "talk":  {"1": "r308", "2": "r332:10", "3": "r340", "4": "r339", "5": "r333", "6": "r341", "7": "r334"},
+        "evade": {"1": "r322:5", "2": "r328", "3": "r314", "4": "r315", "5": "r311", "6": "r306", "7": "r311"},
+        "fight": {"1": "r308", "2": "r306", "3": "r306", "4": "r305", "5": "r305", "6": "r304", "7": "r303"}
+      }
+    },
+    "e007": {
+      "title": "Elf",
+      "category": "encounter",
+      "text": "You encounter an Elf on foot, with combat skill 5, endurance 5, wealth 15. Due to the greater wisdom of Elves, subtract one (-1) from your own wit & wiles throughout this event. However, if the Elf joins your party, add one (+1) to your wit & wiles while he is in the party.",
+      "matrix": {
+        "talk":  {"1": "r342", "2": "r341", "3": "r342", "4": "r341", "5": "r335", "6": "r336", "7": "r328", "8": "r329"},
+        "evade": {"1": "r317", "2": "r318", "3": "r314", "4": "r315", "5": "r315", "6": "r326", "7": "r329", "8": "r310"},
+        "fight": {"1": "r302", "2": "r305", "3": "r306", "4": "r306", "5": "r308", "6": "r330", "7": "r309", "8": "r310"}
+      }
+    },
+    "e008": {
+      "title": "Halfling",
+      "category": "encounter",
+      "text": "You encounter a halfling with combat skill 3, endurance 6, and wealth 4. You can attack him, talk with him, or pass by and end the encounter."
+    },
+    "e009": {"title": "Farm", "category": "location", "text": "You spot a small farm ahead. You may detour around it, consuming the rest of the day. Alternatively, you can go up to it and make a friendly approach or a raid. Roll two dice: 2-e012; 3-e012; 4-e011; 5-e014; 6-e010; 7-e011; 8-e013; 9-e015; 10-e012; 11-e012; 12-e016."},
+    "e010": {"title": "Starving Farmer", "category": "location", "text": "Farmer had a ruined harvest, his family is now starving. He begs the charity of 5 food units from you. If you refuse despite having them, roll 1d6 for each follower: 3+ deserts tomorrow morning."},
+    "e011": {"title": "Peaceful Farmer", "category": "location", "text": "Farmer is generous, provides free food and lodging tonight. Tomorrow morning sells food at 4 units per gold piece. When leaving, 1d6==6 farmer's youngest son (CS 3, END 4) joins."},
+    "e012": {"title": "Farmer with Protector", "category": "location", "text": "Friendly: farmer sells food at 2 units per gold piece. Raid: farmer & family (CS 4, END 7, wealth 2); each round 1d6>=3 Protector (CS 6, END 5, wealth 25) + 4 men (CS 5, END 5, wealth 4) arrive."},
+    "e013": {"title": "Rich Peasant Family", "category": "location", "text": "Friendly: food and lodging as town rates; may have stables selling horses, sells food at 2 units per gold. Raid: 4 retainers (CS 4, END 4, wealth 1), then family (CS 5, END 6, wealth 30) and 6d6 food plunder."},
+    "e014": {"title": "Hostile Reaver Clan", "category": "encounter", "text": "1d6+2 clan members. Leader CS 5, END 5, wealth 10; others CS 4, END 4, wealth 4."},
+    "e015": {"title": "Friendly Reaver Clan", "category": "encounter", "text": "1d6+1 clan members. Leader CS 5, END 4, wealth 7; others CS 4, END 4, wealth 4. Will sell food at 2/gp and horses at 6gp."},
+    "e016": {"title": "Magician's Home", "category": "location", "text": "Friendly: stay the night (provide own food); magician CS 3, END 5 may discuss joining (r342) or give a magic gift (line B of r226). Raid: magician unleashes magic (1d6 wounds incl. 1 poison, followers flee) unless stopped by Resistance Talisman e184."},
+    "e017": {"title": "Peasant Mob in Hot Pursuit", "category": "combat", "text": "A large mob of angry farmers and villagers are after you! Roll 2d6x2 for the number of men in the mob. Leader CS 3, END 2, wealth 2; others CS 2, END 2. See r330."},
+    "e018": {
+      "title": "Priest", "category": "encounter",
+      "text": "You encounter a local Priest riding on a donkey (equivalent to a horse as a mount), with combat skill 3, endurance 3, wealth 25. If you kill him, on 1d6 5-6 he casts the Mark of Cain on you.",
+      "unit": {"name": "Priest", "cs": 3, "end": 3, "wealth": 25, "count": "1", "mounted": true, "cleric": true},
+      "matrix": {
+        "talk":  {"1": "r336", "2": "r336", "3": "r337", "4": "r341", "5": "r342", "6": "r325"},
+        "fight": {"1": "r301", "2": "r303", "3": "r304", "4": "r305", "5": "r305", "6": "r306"}
+      }
+    },
+    "e019": {
+      "title": "Hermit Monk", "category": "encounter",
+      "text": "You encounter a hermit monk meditating in the wilderness, with combat skill 3, endurance 6, wealth 0.",
+      "unit": {"name": "Hermit Monk", "cs": 3, "end": 6, "wealth": 0, "count": "1", "cleric": true},
+      "matrix": {
+        "talk":  {"1": "r342", "2": "r341", "3": "r336", "4": "r336", "5": "r325", "6": "r325"},
+        "avoid": {"1": "r325", "2": "r325", "3": "r325", "4": "r326", "5": "r310", "6": "e022"},
+        "fight": {"1": "r305", "2": "r305", "3": "r306", "4": "r306", "5": "r307", "6": "r308"}
+      }
+    },
+    "e020": {
+      "title": "Travelling Monk", "category": "encounter",
+      "text": "You encounter a travelling monk, combat skill 4, endurance 5, wealth 4 (on 1d6 5-6 accompanied by a companion monk).",
+      "matrix": {
+        "talk":  {"1": "r341", "2": "r341", "3": "r342", "4": "r336", "5": "r337", "6": "r309"},
+        "evade": {"1": "r325", "2": "r325", "3": "r326", "4": "r342", "5": "r342", "6": "r311"},
+        "fight": {"1": "r302", "2": "r304", "3": "r305", "4": "r305", "5": "r306", "6": "r306"}
+      }
+    },
+    "e021": {
+      "title": "Warrior Monks", "category": "encounter",
+      "text": "You encounter a party of Monks belonging to a powerful military order. Each monk is combat skill 6, endurance 6, wealth 10. Roll 2d6/2 (round up) for count; mounted on 1d6>=4.",
+      "matrix": {
+        "talk":  {"1": "r341", "2": "r342", "3": "r329", "4": "r323:10", "5": "r306", "6": "reroll"},
+        "evade": {"1": "r325", "2": "r317", "3": "r319", "4": "r315", "5": "r324:10", "6": "r329"},
+        "fight": {"1": "r301", "2": "r302", "3": "r304", "4": "r305", "5": "r306", "6": "r306"}
+      }
+    },
+    "e022": {"title": "Monks — Reference", "category": "ref", "text": "Roll one die again for the event: 1,2-e019; 3,4-e020; 5,6-e021."},
+    "e023": {
+      "title": "Wizard", "category": "encounter",
+      "text": "You meet a Wizard with combat skill 4, endurance 4, and wealth 60. A henchman with combat skill 5, endurance 4, and wealth 4 accompanies him. Mounted on 1d6>=3. May cast fireballs in combat (1d6 5-6 -> 1d6 wounds to entire party).",
+      "matrix": {
+        "talk":  {"1": "r342", "2": "r342", "3": "r341", "4": "e024", "5": "r328", "6": "r334"},
+        "evade": {"1": "r325", "2": "r325", "3": "r321:5", "4": "r314", "5": "r313", "6": "e024"},
+        "fight": {"1": "r305", "2": "r306", "3": "e024", "4": "e024", "5": "r308", "6": "r307"}
+      }
+    },
+    "e024": {"title": "Wizard Attack", "category": "hazard", "text": "Wizard attempts to use magic and take control of you and your party. Roll 1d6: if >= W&W followers become slaves; roll again vs W&W for your capture. While enslaved, wander 1 hex/day, 1 wound every 3 days, 1d6==6 escape, 1==1 extra wound."},
+    "e025": {"title": "Wizard Advice", "category": "quest", "text": "The wizard confides he knows of a valuable treasure in a random direction (1d6) and distance (1d6 hexes). Reach it and consult e026."},
+    "e026": {"title": "Search for Treasure", "category": "quest", "text": "Spend one day searching like a cache (r214). Roll 1d6: 1-e027; 2-e028; 3-e029; 4,5-nothing; 6-adjacent hex in random direction."},
+    "e027": {"title": "Ancient Treasure", "category": "treasure", "text": "You find an ancient treasure, long lost. It is wealth code 110, see r225."},
+    "e028": {"title": "Cave Tombs", "category": "location", "text": "Amid howling winds you find caves with tombs of an ancient race. Avoid or investigate (1d6: 1-e030, 2-e031, 3-e032, 4-e033, 5-e034, 6-e029)."},
+    "e029": {"title": "Danger & Treasure", "category": "ref", "text": "Roll one die: 1-e028; 2-e032; 3-e036; 4-e037; 5-e038; 6-e044."},
+    "e030": {"title": "Mummies", "category": "treasure", "text": "You discover dried mummies of a long lost race. Amid the dust and rot you find just one (1) gold piece!"},
+    "e031": {"title": "Looted Tomb", "category": "treasure", "text": "Secret compartment under sarcophagus with trap lock (outwit if 1d6 < W&W, else r227). Find wealth code 50 plus Gift of Charm (e182, turns to dust on 1d6 5-6)."},
+    "e032": {"title": "Ghosts", "category": "combat", "text": "1d6+1 ghosts (CS 4, END 2) surprise you in combat (r220). If defeated, investigate altar (1d6: 1-e037, 2-e039, 3-e041, 4-e042, 5-e044, 6-nothing)."},
+    "e033": {"title": "Warrior Wraiths", "category": "combat", "text": "1d6 (min 2) Wraiths (CS 6, END 9) strike first. If defeated, wealth code 1d6: 1-25, 2-50, 3-60, 4-70, 5-6-100."},
+    "e034": {"title": "Spectre of the Inner Tomb", "category": "combat", "text": "Retreat or fight the Spectre (CS 7, END 3). Hurt ONLY by poison wounds, magic swords, or magic users' weapons. Reward wealth code 1d6: 1-5, 2-12, 3-4-25, 5-60, 6-110."},
+    "e035": {"title": "Spell of Chaos", "category": "hazard", "text": "Party becomes mindless idiots, lose all followers and uncarried possessions. Wander randomly for 1d6-1 days without eating or events."},
+    "e036": {"title": "Golem at the Gate", "category": "combat", "text": "Living stone Golem (CS 6, END 8) strikes first against you alone. Win: 1d6 (1-e038, 2-e040, 3-e043, 4-e044, 5-e046, 6-e027). Escape: lose all followers and mounts."},
+    "e037": {"title": "Broken Chest", "category": "treasure", "text": "Roll 1d6: 1-e180, 2-e181, 3-e182, 4-e184, 5-e186, 6-e189."},
+    "e038": {"title": "Cache under Stone", "category": "treasure", "text": "Roll 1d6: 1-e180, 2-e181, 3-e182, 4-e185, 5-e187, 6-e190."},
+    "e039": {"title": "Treasure Chest", "category": "treasure", "text": "Locked chest; 1d6>=3 trapped (r227). Open: 1d6==6 empty, else wealth code 60 (Pegasus result -> reroll line A)."},
+    "e040": {"title": "Treasure Chest (Trapped)", "category": "treasure", "text": "Locked trapped chest; if 1d6 > W&W spring trap (r227). Contents 1d6 wealth code: 1-5, 2-25, 3-50, 4-60, 5-70, 6-100."},
+    "e041": {"title": "Vision Gem", "category": "quest", "text": "Roll 1d6: 1-e143, 2-e144, 3-e145, 4-e146, 5-e147, 6-nothing of value."},
+    "e042": {"title": "Alcove of Sending", "category": "quest", "text": "With a magician, wizard, or witch, command a one-time remote audience with High Priest (e155), Mayor (e156), Lady Aeravir (e160), or Count Drogat (e161)."},
+    "e043": {"title": "Small Altar", "category": "location", "text": "Item displayed (1d6: 1-e186, 2-e189, 3-e191, 4-e192, 5-e193, 6-e194) protected by a spell (1-2 shock field, 3-4 magic fire, 5 poison air, 6 harmless fear)."},
+    "e044": {"title": "High Altar", "category": "quest", "text": "Requires a priest or monk to invoke (1d6: 1-cleric dies, 2-lightning wounds, 3-1 wound, 4-riddle, 5-e147, 6-gods pledge victory if you reach north of Tragoth within 30 days at -1 max END and 0 gold)."},
+    "e045": {"title": "Arch of Travel", "category": "quest", "text": "With a magician, wizard, or witch, teleport to ANY hex on the map (advancing time by 1d6 extra days)."},
+    "e046": {"title": "Gateway to Darkness", "category": "quest", "text": "Recognized by followers from south of Tragoth. Abandon followers/mounts and fight N guardian(s) (CS 7, END 7) to the death to travel backward 2d6 days."},
+    "e047": {"title": "Mirror of Reversal", "category": "combat", "text": "Evil mirror copy of yourself attacks first. Victory: +1 permanent W&W and double your gold and possessions."},
+    "e048": {"title": "Fugitive", "category": "encounter", "text": "Person fleeing justice joins as ally (deserts on constables or entering any settlement). Roll 1d6 for identity."},
+    "e049": {"title": "Travelling Minstrel", "category": "encounter", "text": "Invite to dinner (1 food) to prevent any desertions tonight. Conversation r341 possible."},
+    "e050": {
+      "title": "Local Constabulary", "category": "encounter",
+      "text": "Applies only within 3 hexes of a town, castle, or temple (if nearest is Ogon/Weshor, see e002). 1d6>=5 mounted. Count 1d6 (+1 mounted, +3 on foot), each CS 5, END 4, wealth 4.",
+      "matrix": {
+        "negotiate": {"1": "r308", "2": "r306", "3": "r322:10", "4": "r323:15", "5": "r329", "6": "r306", "7": "r325", "8": "r326"},
+        "evade":     {"1": "r306", "2": "r320", "3": "r311", "4": "r315", "5": "r318", "6": "r305", "7": "r325", "8": "r325"},
+        "fight":     {"1": "r308", "2": "r307", "3": "r306", "4": "r305", "5": "r304", "6": "r303", "7": "r302", "8": "r301"}
+      }
+    },
+    "e051": {"title": "Bandits", "category": "combat", "text": "Ambushed by bandits (surprise r220). Count = party size + 2. Leader CS 6, END 6, wealth 15; others CS 5, END 4, wealth 1."},
+    "e052": {"title": "Goblins", "category": "encounter", "text": "You sight 2d6 Goblins (CS 3, END 3, wealth 1) + Hobgoblin leader (CS 6, END 5, wealth 5). Escape (r218) or follow (r219)."},
+    "e053": {"title": "Campsite", "category": "location", "text": "Roll 2d6 for campsite location. Fight for control or hide (r218). Roll 5 doubles enemy band size and rerolls."},
+    "e054": {"title": "Goblin Keep", "category": "hazard", "text": "Swarming fortified keep. Escape (r218 + 1d6 < W&W), surrender (e061), or fight 3d6 Goblins + Hobgoblin to the death. Returning later auto-captures (e061)."},
+    "e055": {"title": "Orcs", "category": "encounter", "text": "You sight 2d6 Orcs (Chieftain CS 5 END 6 w7; warriors CS 4 END 5 w1). Escape (r218) or follow (r219)."},
+    "e056": {"title": "Orc Tower", "category": "hazard", "text": "Dark tower patrol led by demi-Troll (CS 8, END 7, wealth 10) + 1d6+1 Orcs (CS 5, END 5, wealth 2). Surrender (e061) or escape."},
+    "e057": {"title": "Troll", "category": "combat", "text": "Huge stone-skinned Troll (CS 8, END 8, wealth 15). Regenerates 1 wound per combat round! Skin sells for 50 gold (or +1 audience with Count Drogat)."},
+    "e058": {
+      "title": "Band of Dwarves", "category": "encounter",
+      "text": "1d6+1 Dwarves (CS 5, END 6, wealth 10). If your party is smaller, may follow (r219) or hide/escape (r218).",
+      "matrix": {
+        "talk":  {"1": "r342", "2": "r331:30", "3": "r332:10", "4": "r339", "5": "r328", "6": "r306"},
+        "evade": {"1": "r311", "2": "r314", "3": "r315", "4": "r317", "5": "r319", "6": "r306"},
+        "fight": {"1": "r302", "2": "r303", "3": "r304", "4": "r305", "5": "r306", "6": "r308"}
+      }
+    },
+    "e059": {"title": "Dwarf Mines", "category": "location", "text": "Underground castle of Dwarves. If 1d6 > W&W arrested (e060); else functions as a castle (uses Huldra audience table)."},
+    "e060": {"title": "Arrested", "category": "hazard", "text": "Roll 1d6: 1-e061; 2-e062; 3,4-e063; 5,6-Minor Offence (10gp fine + 2gp/char + 1gp/mount)."},
+    "e061": {"title": "Marked for Death", "category": "hazard", "text": "Imprisoned under death sentence. Lose wealth, possessions & mounts. Each day 1d6: 1-escape (r218), 6-executed (Game Over)."},
+    "e062": {"title": "Thrown in the Dungeon", "category": "hazard", "text": "Followers lost, wealth/items/mounts confiscated. Each day 2d6 in (2,3) escapes. Every 7 days suffer 1 poison wound."},
+    "e063": {"title": "Imprisoned", "category": "hazard", "text": "Lose wealth, possessions & mounts. Each day 1d6==1 escapes (followers escape on 1d6==1)."},
+    "e064": {"title": "Ruins", "category": "location", "text": "You discover hidden ruins. You can undertake a search action (r208) here on any following day."},
+    "e065": {"title": "Hidden Town", "category": "location", "text": "Previously unknown town (normal actions/upkeep except Seek News r209 is forbidden)."},
+    "e066": {"title": "Secret Temple", "category": "location", "text": "If 1d6 >= W&W arrested (e060 -1); else functions as a normal temple."},
+    "e067": {"title": "Abandoned Mines", "category": "location", "text": "Avoid or investigate (1d6: 1-e059, 2-e051, 3-e046, 4-e045, 5,6-e028)."},
+    "e068": {"title": "Wizard's Abode", "category": "location", "text": "Roll 1d6: 1,2-e023, 3-e024, 4-e016, 5,6-Wizard Tower (e068a, castle except rival mages must leave)."},
+    "e069": {"title": "Wounded Warrior", "category": "encounter", "text": "Heroic fighter (CS 7, END 6, 5 wounds) joins as ally if you rest with or carry him until healed."},
+    "e070": {"title": "Halfling Town", "category": "location", "text": "Hidden halfling town. Seek News (r209) gives free evening meal! Killing/escaping imposes permanent -1 penalty."},
+    "e071": {
+      "title": "Elven Band", "category": "encounter",
+      "text": "1d6+1 Elves (CS 5, END 4, wealth 7). Party elf: -1 roll; party dwarf: +1 roll.",
+      "matrix": {
+        "talk":  {"0": "e072", "1": "r342", "2": "r342", "3": "r341", "4": "r325", "5": "e072", "6": "r309", "7": "r309"},
+        "evade": {"0": "r325", "1": "r313", "2": "r315", "3": "r318", "4": "r320", "5": "r306", "6": "r309", "7": "r313"},
+        "fight": {"0": "r301", "1": "r302", "2": "r305", "3": "r306", "4": "r307", "5": "r308", "6": "r310", "7": "r305"}
+      }
+    },
+    "e072": {"title": "Following an Elven Band", "category": "quest", "text": "Follow move (r219) then 1d6: 1-e165, 2-e166, 3-6-e053."},
+    "e073": {"title": "Witch", "category": "encounter", "text": "Witch (CS 1, END 3, wealth 5). 1d6 > W&W hostile (escape r218, 1d6==6 turned to frog); == ignores; < friendly (1-2 ally, 3-4 hire, 5-6 e195 gift)."},
+    "e074": {"title": "Spiders", "category": "combat", "text": "1d6 Giant Spiders (CS 4, END 3, poison wounds only, webs reduce party CS by 1, surprise r309)."},
+    "e075": {"title": "Wolves", "category": "combat", "text": "Postponed until AFTER evening meal (r215). Ignored in town/castle/temple. 3d6 Wolves (CS 3, END 3, surprise r309). Each round kills 1 mount. Cannot escape!"},
+    "e076": {"title": "Great Hunting Cat", "category": "combat", "text": "Ignored in town/castle/temple. CS 6, END 3 surprises party and picks victim (r343). Victim cannot escape."},
+    "e077": {"title": "Herd of Wild Horses", "category": "encounter", "text": "Ignored in settlement/swamp. Each party member may capture 1 horse (rest tomorrow to train, unless magic user casts spell)."},
+    "e078": {"title": "Bad Going", "category": "hazard", "text": "Applies only to unwinged mounted travel off-road. Halt or risk 1d6-3 horses lost."},
+    "e079": {"title": "Heavy Rains", "category": "hazard", "text": "Must stop moving today; each char 1d6 5-6 catches cold (1 wound). Rains continue tomorrow on 1d6>=4."},
+    "e080": {"title": "Pixies", "category": "encounter", "text": "Requires magic user, elf, or halfling in party. 1d6 boon: 1-nothing, 2-e025, 3-e038, 4-5-e195, 6-e188 Pegasus."},
+    "e081": {
+      "title": "Mounted Patrol", "category": "encounter",
+      "text": "1d6 soldiers (CS 6, END 5, leader w10, others w4).",
+      "matrix": {
+        "talk":  {"1": "r342", "2": "r327", "3": "r322:10", "4": "r324:8", "5": "r306", "6": "r308"},
+        "evade": {"1": "r312", "2": "r312", "3": "r314", "4": "r318", "5": "r306", "6": "r306"},
+        "fight": {"1": "r302", "2": "r305", "3": "r305", "4": "r306", "5": "r306", "6": "r308"}
+      }
+    },
+    "e082": {"title": "Spectre", "category": "hazard", "text": "Unearthly spectre selects one victim (r343, spellcasters/clergy first) and vanishes them unless stopped by magic resistance item."},
+    "e083": {"title": "Wild Boar Charges", "category": "combat", "text": "Boar (CS 5, END 4; surprise strike CS 8!) charges victim (r343). Killing yields 2d6 food units."},
+    "e084": {"title": "Bear Comes to Dinner", "category": "combat", "text": "Ignored in settlement/desert/friendly farm. Black bear (CS 5, END 5) strikes first against random victims (r343)."},
+    "e085": {"title": "Narrow Ledges", "category": "hazard", "text": "On foot: 2d6==12 slips (Prince catches ledge for 1d6+1 wounds). Unwinged mounts: 1d6==6 falls."},
+    "e086": {"title": "High Pass", "category": "hazard", "text": "Leaving hex in any direction except return requires passing alpine cold check (2d6)."},
+    "e087": {"title": "Impassable Woods", "category": "hazard", "text": "Thick forest blocks forward path; next move must return to previous hex."},
+    "e088": {"title": "Rock Fall", "category": "hazard", "text": "Each char/unridden mount rolls 1d6: 5->1 wound (mount killed), 6->1d6+1 wounds (mount buried)."},
+    "e089": {"title": "Impassable Morass", "category": "hazard", "text": "Thick swamp blocks forward path; next move must return to previous hex."},
+    "e090": {"title": "Quicksand", "category": "hazard", "text": "1d6 per char/mount: 1-3 free, 4 free only if someone else already free, 5 mount lost, 6 trapped & lost."},
+    "e091": {"title": "Poison Snake", "category": "hazard", "text": "One victim (r343) suffers 1d6 poison wounds."},
+    "e092": {"title": "Flood", "category": "hazard", "text": "Stranded on a knoll today; each morning 1d6>=5 waters subside."},
+    "e093": {"title": "Poison Plants", "category": "hazard", "text": "Cannot hunt today; roll 1d6: 1-e034, 2-e032, 3-e033, 4-e074, 5-6-none."},
+    "e094": {"title": "Crocodiles", "category": "combat", "text": "1d6 crocodiles (CS 4, END 6) strike first (surprise & no escape in swamp)."},
+    "e095": {"title": "Mounts at Risk", "category": "hazard", "text": "Each mount 1d6: 5 failing (rest tomorrow or die), 6 killed immediately."},
+    "e096": {"title": "Mounts Die", "category": "hazard", "text": "Each mount rolls end-of-day until recovered (1) or dead (4-6)."},
+    "e097": {"title": "Marsh Gas and Rot", "category": "hazard", "text": "Roll 1d6 per character (Prince first): only 1 survives!"},
+    "e098": {
+      "title": "Dragon", "category": "encounter",
+      "text": "Huge winged fire-breathing Dragon (CS 10, END 11). On 1d6 1-2 lair has wealth 110 + 60; else wealth 30. Cannot escape combat. Killing yields Dragon's Eye (1 load).",
+      "matrix": {
+        "evade": {"1": "r313", "2": "r315", "3": "r318", "4": "r320", "5": "r306", "6": "r308"},
+        "fight": {"1": "r302", "2": "r303", "3": "r305", "4": "r306", "5": "r308", "6": "r309"}
+      }
+    },
+    "e099": {
+      "title": "Roc", "category": "encounter",
+      "text": "Gigantic bird (CS 9, END 8, wealth 10). Killing yields Roc's Beak (worth 35gp, 1 load, Count Drogat prize).",
+      "matrix": {
+        "evade": {"1": "r313", "2": "r313", "3": "r317", "4": "r319", "5": "r305", "6": "r308"},
+        "fight": {"1": "r301", "2": "r303", "3": "r304", "4": "r305", "5": "r306", "6": "r308"}
+      }
+    },
+    "e100": {
+      "title": "Griffon", "category": "encounter",
+      "text": "Winged Griffon (CS 7, END 6, wealth 12). Killing yields Griffon's Claws (prized by Lady Aeravir).",
+      "matrix": {
+        "talk":  {"1": "r342", "2": "r337", "3": "r306", "4": "r307", "5": "r308", "6": "r309"},
+        "evade": {"1": "r313", "2": "r315", "3": "r317", "4": "r318", "5": "r325", "6": "r306"},
+        "fight": {"1": "r303", "2": "r305", "3": "r305", "4": "r306", "5": "r306", "6": "r308"}
+      }
+    },
+    "e101": {
+      "title": "Harpy", "category": "encounter",
+      "text": "Harpy (CS 5, END 4, wealth 4, winged).",
+      "matrix": {
+        "talk":  {"1": "r342", "2": "r329", "3": "r340", "4": "r340", "5": "r308", "6": "r310"},
+        "evade": {"1": "r313", "2": "r325", "3": "r326", "4": "r327", "5": "r328", "6": "r329"},
+        "fight": {"1": "r302", "2": "r304", "3": "r305", "4": "r305", "5": "r306", "6": "r309"}
+      }
+    },
+    "e102": {"title": "Light Rainstorm", "category": "air", "text": "Must land immediately; cannot travel further today."},
+    "e103": {"title": "Bad Headwinds", "category": "air", "text": "Max 2 hexes flying today."},
+    "e104": {"title": "Good Tailwinds", "category": "air", "text": "You may fly one extra hex today (4 total)."},
+    "e105": {"title": "Storm Clouds Ahead", "category": "air", "text": "Land now safely, or fly on (1d6: 1-e103, 2-e102, 3-e079, 4-5-ok, 6-e105a crash)."},
+    "e106": {"title": "Heavy Overcast", "category": "air", "text": "Drift 1 hex random dir; each extra char/unridden mount 1d6==6 lost; forced to land."},
+    "e107": {"title": "Falcon Scout", "category": "air", "text": "Offer 1 food unit for falcon guide (cannot get lost today; feed 1/evening and roll !=6 to keep)."},
+    "e108": {"title": "Hawkmen Attack", "category": "combat", "text": "1d6 Hawkmen (CS 7, END 5, wealth 7) surprise you. Cannot escape!"},
+    "e109": {"title": "Wild Pegasus", "category": "encounter", "text": "Each character rolls 1d6: 5-6 captures a Pegasus winged mount."},
+    "e110": {"title": "Air Spirit", "category": "air", "text": "Requires magic user or cleric. If 1d6 < W&W move 2d6 hexes safely; else blown off course."},
+    "e111": {"title": "Storm Demon", "category": "hazard", "text": "Magic users each try 1d6==6 to block. Else crash in adjacent hex (mount dies, 1d6 wounds, party lost)."},
+    "e112": {
+      "title": "Meet Eagle Clan", "category": "air",
+      "text": "1d6 eagles (CS 4, END 3, wealth 1).",
+      "matrix": {
+        "evade":  {"1": "r325", "2": "r325", "3": "r326", "4": "r326", "5": "r341", "6": "r342"},
+        "follow": {"1": "e113", "2": "e114", "3": "e114", "4": "e115", "5": "e116", "6": "e117"},
+        "fight":  {"1": "r304", "2": "r305", "3": "r306", "4": "r306", "5": "r308", "6": "r309"}
+      }
+    },
+    "e113": {"title": "Eagle Ambush", "category": "combat", "text": "Additional 1d6 eagles ambush you (surprise r220)."},
+    "e114": {"title": "Eagle Hunt", "category": "air", "text": "Ends travel; hunt anywhere tonight at +1 CS. Guide tomorrow."},
+    "e115": {"title": "Eagle Lair", "category": "location", "text": "Free food tonight. Can return airborne for free food."},
+    "e116": {"title": "Eagle Help", "category": "encounter", "text": "As e115 plus one eagle guide (CS 4, END 3, self-feeding, leaves in settlements)."},
+    "e117": {"title": "Eagle Allies", "category": "quest", "text": "50 gold + 2d6 warrior eagles + free feast tonight!"},
+    "e118": {
+      "title": "Giant", "category": "encounter",
+      "text": "12-foot tall giant (CS 9, END 8, wealth 10). Too big to ride mounts; eats double food.",
+      "matrix": {
+        "talk":  {"1": "r342", "2": "r337", "3": "r340", "4": "r328", "5": "r306", "6": "r308"},
+        "evade": {"1": "r313", "2": "r312", "3": "r316", "4": "r317", "5": "r319", "6": "r320"},
+        "fight": {"1": "r301", "2": "r302", "3": "r304", "4": "r305", "5": "r306", "6": "r306"}
+      }
+    },
+    "e119": {"title": "Flash Flood", "category": "hazard", "text": "Each party member 1d6 5-6 swept away (Prince loses mount, suffers 1d6 wounds, rescues 1 load, loses party)."},
+    "e120": {"title": "Exhaustion", "category": "hazard", "text": "Mounts cannot be ridden, load caps halved, 1 wound each. No healing until leaving desert or reaching oasis."},
+    "e121": {"title": "Sunstroke", "category": "hazard", "text": "Each char/mount 1d6==6 collapses. Carry chars or lose them."},
+    "e122": {"title": "Raftsmen", "category": "river", "text": "For 1gp transport across river; starting tomorrow can hire for raft travel (r213)."},
+    "e123": {"title": "Knight at the Bridge", "category": "combat", "text": "Duel the Knight (CS 8, END 8, wealth 30) to cross. Knock him unconscious to recruit free!"},
+    "e124": {"title": "Raft", "category": "river", "text": "Quick raft crossing. 1d6: 1-2 safe, 3-e094, 4-e125, 5-e126, 6-e127."},
+    "e125": {"title": "Raft Overturns", "category": "hazard", "text": "All wealth and possessions are lost."},
+    "e126": {"title": "Raft Caught in Current", "category": "hazard", "text": "Swept 1 hex downriver; each char/mount 1d6==6 drowns."},
+    "e127": {"title": "Raft in Rough Water", "category": "hazard", "text": "All food stores are lost overboard."},
+    "e128": {"title": "Merchant", "category": "trade", "text": "Barter table (2d6): 2-Pegasus 50gp, 3-e028, 4-Cure Poison 10gp, 5-e009, 6-8 food @ 2/gp, 7-swindle 10gp, 8-Healing Potion 5gp, 9-2 horses 6gp ea, 10-e163, 11-e147, 12-e162."},
+    "e129": {"title": "Merchant Caravan", "category": "trade", "text": "Barter table (2d6): 2-e162, 3-e022, 4-Anti-poison Amulet 25gp, 5-e009, 6-e128, 7-escape r218, 8-Healing Potions 6gp, 9-6 horses 7gp ea, 10-e163, 11-e147, 12-adjacent ruins."},
+    "e130": {"title": "Meet a High Lord", "category": "encounter", "text": "1d6: 1-Baron Huldra, 2-Count Drogat, 3-Lady Aeravir, 4-High Priest, 5-6-Town Mayor. Bodyguard 2d6+1 (CS 6, END 6)."},
+    "e131": {"title": "Empty Ruins", "category": "ruins", "text": "You spend the entire day fruitlessly searching the ruins, and find nothing."},
+    "e132": {"title": "Organized Search", "category": "ruins", "text": "If party size > 1 and 1d6 < party size, reroll immediately on r208."},
+    "e133": {"title": "Plague", "category": "ruins", "text": "Gain 50gp, then mind-madness hits! Followers 1d6>=3 die; survivors escape. Prince survives unconscious till morning."},
+    "e134": {"title": "Unstable Ruins", "category": "ruins", "text": "Permanent flag on ruins. Continue risking 1d6==6 for 2d6 rubble wounds; if any survive unwounded, reroll r208."},
+    "e135": {"title": "Broken Columns", "category": "ruins", "text": "If magic user or cleric in party, decipher inscription: 1-e042, 2-e043, 3-e044, 4-e045, 5-e046, 6-e047."},
+    "e136": {"title": "Hidden Treasures", "category": "ruins", "text": "Roll 1d6: 1-e037, 2-e038, 3-e039, 4-e044, 5-500 gold!, 6-nothing."},
+    "e137": {"title": "Inhabitants", "category": "ruins", "text": "Roll 1d6: 1-e032, 2-e051, 3-e052, 4-e055, 5-e057, 6-e082."},
+    "e138": {"title": "Unclean", "category": "ruins", "text": "Roll 1d6: 1-e032, 2-e033, 3-e034, 4-e056, 5-e082, 6-e098. If you survive, may roll r208 again."},
+    "e139": {"title": "Minor Treasures", "category": "ruins", "text": "Roll 1d6: 1-wealth 25, 2-wealth 60, 3-e038, 4-e039, 5-e040, 6-e140."},
+    "e140": {"title": "Magic Box", "category": "treasure", "text": "Open when magic user is in party: 1-e141, 2-e142, 3-wealth 60, 4-wealth 110, 5-e195, 6-rubbish."},
+    "e141": {"title": "Hydra's Teeth", "category": "item", "text": "2d6 undead warriors (CS 5, END 4) fight for one combat then vanish."},
+    "e142": {"title": "Gems", "category": "treasure", "text": "Wealth 100 rolled twice (with magic user, includes Vision Gem e041)."},
+    "e143": {"title": "Secret of the Temples", "category": "secret", "text": "Chaga drug (2gp in towns) grants +1 to temple Offerings (r212) and High Priest Audience (r211)."},
+    "e144": {"title": "Secret of the Baron Huldra", "category": "secret", "text": "True heir imprisoned at hex 1611! Rescue and bring to Huldra Castle (1212) to win the game."},
+    "e145": {"title": "Secret of Lady Aeravir", "category": "secret", "text": "+1 audience roll with Lady Aeravir; roll twice and pick best, then escape permanently."},
+    "e146": {"title": "Secret of Count Drogat", "category": "secret", "text": "Foulbane (1gp at Duffyd Temple 2018) gives +1 Drogat audience or enables theft of wealth 110."},
+    "e147": {"title": "Clue to Treasure", "category": "quest", "text": "Random dir/dist treasure hex. Search like cache (r214) and roll 2d6."},
+    "e148": {"title": "Seneschal Requires Bribe", "category": "audience", "text": "Pay 1d6*5gp (town/temple) or 1d6*10gp (castle) for +10 immediate reroll, else locked permanently."},
+    "e149": {"title": "Must Learn Court Manners", "category": "audience", "text": "Spend 10gp on clothes before trying audience again here."},
+    "e150": {"title": "Pay Your Respects", "category": "audience", "text": "Receive purse of wealth code 50."},
+    "e151": {"title": "Find Favour", "category": "audience", "text": "Free food/lodging tonight; tomorrow 1d6*100 gold + invincible cavalry escort when leaving."},
+    "e152": {"title": "Noble Ally", "category": "victory", "text": "The Lord decides to support your cause fully, and prepares to march his army to the Northlands with you. You have won the game!"},
+    "e153": {"title": "Master of the Household", "category": "audience", "text": "Bribe 10gp to try again in future, else permanently banned."},
+    "e154": {"title": "Meet Lord's Daughter", "category": "audience", "text": "1d6: 1-2 e060+ban, 3-nothing, 4-reroll, 5-reroll+1, 6-True Love (mounts + wealth 200, wanted!)."},
+    "e155": {"title": "Audience with High Priest", "category": "audience", "text": "1d6: 1-e060, 2-wait next week, 3-offer first, 4-offer tomorrow +2, 5-wealth 110, 6-200gp + wealth 110."},
+    "e156": {"title": "Audience with Town Mayor", "category": "audience", "text": "1d6: 1-e060, 2-refused, 3-free stay, 4-Letter of Rec e157, 5-Letter + 50gp, 6-if cleric: Letter + wealth 100 + assistant."},
+    "e157": {"title": "Letter of Recommendation", "category": "item", "text": "+2 on next audience roll (r211) with target Lord."},
+    "e158": {"title": "Hostile Guards", "category": "combat", "text": "Two guards (CS 5, END 6, w7). Bribe 20gp to reroll audience, or fight then escape (r218)."},
+    "e159": {"title": "Must Purify Yourself", "category": "audience", "text": "Make an offering at any temple (r212) first, then get +2 on next audience here."},
+    "e160": {"title": "Audience with Lady Aeravir", "category": "audience", "text": "1d6: 1-ban, 2-refused, 3-wealth 60 + ban, 4-free stay forever + w110 + ban, 5-lose 1d6 days & reroll, 6-1d6*150gp + 3 knights + mounts + full heal!"},
+    "e161": {"title": "Audience with Count Drogat", "category": "audience", "text": "+1 if you gift Trollskin. 1d6: 1-e061, 2-nothing, 3-leave tomorrow, 4-100gp + w110, 5-if 5+ kills: 500gp + w110 + 2 pegasi, 6-IMMEDIATE VICTORY!"},
+    "e162": {"title": "Learn Secrets", "category": "secret", "text": "Roll 1d6: 1-2 e143, 3-4 e144, 5 e145, 6 e146."},
+    "e163": {"title": "Slave Market", "category": "trade", "text": "Buy porter slaves (1d6 gp, no wage), slave girls (2d6+2 gp, Gift of Charm, 12==True Love), or old warrior (1d6 gp, CS 1d6, END 1d6)."},
+    "e164": {"title": "Giant Lizard", "category": "combat", "text": "Huge lizard (CS 10, END 12). You strike first. Escape only if mounted."},
+    "e165": {"title": "Elven Town", "category": "location", "text": "Permission check 1d6 (-1 elf/mage, +1 dwarf) vs W&W; else arrested (e060)."},
+    "e166": {"title": "Elven Fortress", "category": "location", "text": "Permission check 1d6 (-1 elf/mage, +1 dwarf) vs W&W; else arrested (e060)."},
+    "e180": {"title": "Healing Potion", "category": "item", "load": 0, "text": "This potion can be applied once to any character at the end of the day, after the evening meal (r215). Immediately cures all wounds except poison wounds."},
+    "e181": {"title": "Cure Poison Vial", "category": "item", "load": 0, "text": "Any character can drink this vial once during the evening meal (r215). Cures all poison wounds overnight."},
+    "e182": {"title": "Gift of Charm", "category": "item", "load": 0, "text": "Give to encountered character during talk/negotiate to roll a second and third time and pick best result."},
+    "e183": {"title": "Endurance Sash", "category": "item", "load": 0, "text": "Adds +1 to normal endurance level (max one worn per character)."},
+    "e184": {"title": "Resistance Talisman", "category": "item", "load": 0, "text": "Negates magic spells and attacks. After each use roll 1d6: 6 shatters it."},
+    "e185": {"title": "Poison Drug", "category": "item", "load": 0, "text": "Weapon hits inflict +1 extra poison wound per normal wound. After combat 1d6==6 wears off."},
+    "e186": {"title": "Magic Sword", "category": "item", "load": 0, "text": "Adds +1 to combat skill and every wound inflicted counts as poisoned too (can hurt Spectre e034!)."},
+    "e187": {"title": "Anti-poison Amulet", "category": "item", "load": 0, "text": "Ignores any poison wound inflicted. After absorbing, 2d6==12 discards it."},
+    "e188": {"title": "Pegasus Mount", "category": "item", "load": 0, "text": "A winged horse that allows airborne travel (3 hexes/day, 4 with tailwinds)."},
+    "e189": {"title": "Charisma Talisman", "category": "item", "load": 0, "text": "Adds +1 to wit & wiles in talk or negotiation. After use, 2d6==12 wears out."},
+    "e190": {"title": "Nerve Gas Bomb", "category": "item", "load": 1, "text": "If you surprise enemy, hurl instead of striking: per enemy 1-4 killed, 5 flees, 6 unaffected. Weighs 1 load."},
+    "e191": {"title": "Resistance Ring", "category": "item", "load": 0, "text": "When wounded roll 2d6: 2-8 ignored, 9-11 minus 1 wound, 12 normal+1 wound and ring melts."},
+    "e192": {"title": "Resurrection Necklace", "category": "item", "load": 0, "text": "If wearer dies, rises at end of day (once). Loses possessions/party, -1 max END, +1 Drogat audience."},
+    "e193": {"title": "Shield of Light", "category": "item", "load": 0, "text": "Any opponent's combat skill is reduced by -1. After combat if used, 1d6==6 destroys it."},
+    "e194": {"title": "Royal Helm of the Northlands", "category": "item", "load": 0, "text": "Adds +1 W&W. Return to Ogon (0101) or Weshor (1501) with the helm to immediately win the game!"},
+    "e195": {"title": "Possessions Reference", "category": "ref", "text": "Roll 2d6: 2-e191, 3-e186, 4-e182, 5-e184, 6-e181, 7-e180, 8-e185, 9-e193, 10-e183, 11-e189, 12-e192."}
+  }
+}

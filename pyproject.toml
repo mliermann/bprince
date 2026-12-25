@@ -1,0 +1,51 @@
+[project]
+name = "barbarian-prince"
+version = "0.1.0"
+description = "Python 3.11 and Arcade 3.x conversion of the 1981 Barbarian Prince solo boardgame by Heritage USA"
+readme = "README_PYTHON.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "arcade>=3.3,<4.0",
+    "pydantic>=2.7,<3.0",
+    "platformdirs>=4.2,<5.0",
+    "pillow>=10.0,<13.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0,<10.0",
+    "hypothesis>=6.100,<7.0",
+    "ruff>=0.6,<1.0",
+    "mypy>=1.11,<2.0",
+]
+
+[project.scripts]
+bp-game = "barbarian_prince.__main__:main"
+bp-map-editor = "barbarian_prince.tools.map_editor:main"
+bp-cli = "barbarian_prince.tools.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/barbarian_prince"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"
+files = ["src/barbarian_prince/engine"]

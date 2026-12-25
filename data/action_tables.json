@@ -1,0 +1,156 @@
+{
+  "description": "Action & reference lookup tables transcribed verbatim from BarbarianPrince_Rules.pdf and Events Booklet",
+  "r208_ruins": {
+    "2": "e133", "3": "e135", "4": "e136", "5": "e137", "6": "e139",
+    "7": "e131", "8": "e132", "9": "e134", "10": "e138", "11": "e135", "12": "e035"
+  },
+  "r209_news": {
+    "2":  {"code": "nothing", "text": "No news of note, nothing seems to be happening."},
+    "3":  {"code": "thieves_den", "gold": 50, "text": "Discover thieves' den, pillage it while they're out, gain 50 gold."},
+    "4":  {"code": "secret_rites", "text": "Rumours of secret rites at nearest temple, when making offerings (r212) there add one (+1) to your dice roll from now on."},
+    "5":  {"code": "feel_at_home", "text": "Feel at home, learning nothing, but in the future always add one (+1) whenever resolving this action (r209) or Seeking to Hire (r210) in this hex."},
+    "6":  {"code": "caravan", "event": "e129", "text": "A large caravan is in town; if you visit them today, see e129."},
+    "7":  {"code": "cheaper_lodging", "text": "Discover cheaper lodgings and food, pay half normal price in this hex."},
+    "8":  {"code": "cutpurse", "text": "A cutpurse picks your pocket; you lose half your wealth."},
+    "9":  {"code": "constabulary", "event": "e050", "text": "Attract attention of local constabulary; see e050."},
+    "10": {"code": "magician", "event": "e016", "text": "Discover residence of local magician. If you visit him today, see e016 with a friendly approach."},
+    "11": {"code": "thieves_guild", "gold": 200, "text": "Discover local thieves' guild, you are \"invited\" to join. If you do, participate in a theft of 200 gold tonight after dinner (r215). You must escape (r218) tonight after the job. If you pay the guild 10% (20 gold) after the theft you can return to the hex later in the game, otherwise the guild is angered and you can never return to this hex."},
+    "12": {"code": "informant", "cost": 10, "table": {"1": "bogus", "2": "e147", "3": "e143", "4": "e144", "5": "e145", "6": "e146"}, "text": "Secret informant offers valuable information for 10 gold. If you buy it, roll one die: 1-bogus secrets prove worthless; 2-e147; 3-e143; 4-e144; 5-e145; 6-e146."}
+  },
+  "r210_hire": {
+    "2":  {"code": "freeman", "text": "Freeman joins your part at no cost (except food and lodging), he is combat skill 3, endurance 4."},
+    "3":  {"code": "lancer", "wage": 3, "text": "Lancer with a horse can be hired for 3 gold per day, he is combat skill 5, endurance 5."},
+    "4":  {"code": "mercenaries", "wage": 2, "text": "One or two mercenaries can be hired for 2 gold per day each. Each is combat skill 4, endurance 4."},
+    "5":  {"code": "horse_dealer", "price": 10, "text": "Horse dealer in area, you can buy horses (for mounts) at 10 gold each."},
+    "6":  {"code": "guide", "wage": 2, "text": "Local guide available (see r205), hires for 2 gold per day, has combat skill 2, endurance 3."},
+    "7":  {"code": "henchmen", "wage": 1, "text": "Henchmen available, roll one die for the number available for hire, each is combat skill 3, endurance 3, and costs 1 gold per day each."},
+    "8":  {"code": "slave_market", "event": "e163", "text": "Slave market, see e163."},
+    "9":  {"code": "fallback_news", "text": "Nothing available, but you gain some news and information, see r209 but subtract one (-1) from your dice roll there."},
+    "10": {"code": "honest_horse_dealer", "price": 7, "text": "Honest horse dealer in area, can buy horses (for mounts) at 7 gold each."},
+    "11": {"code": "runaway", "text": "Runaway boy or girl joins your party at no cost (except food and lodging), has combat skill 1, endurance 3."},
+    "12": {"code": "porters_and_guide", "porter_wage": 0.5, "guide_wage": 2, "text": "Porters in any quantity available, hire for 1/2 gold each per day. In addition, a local guide (r205) can be hired for 2 gold per day, has combat skill 1, endurance 2."}
+  },
+  "r211_audience": {
+    "town": {
+      "2":  {"event": "e062", "text": "Grievously insult the town council, e062."},
+      "3":  {"event": "e060", "text": "A slanderous aside about the mayor's wife is blamed on you, e060."},
+      "4":  {"event": "e158", "text": "Meet hostile guards, e158."},
+      "5":  {"event": "e153", "text": "Encounter the Master of the Household, e153."},
+      "6":  {"code": "refused", "text": "Audience refused today, you may try again."},
+      "7":  {"code": "refused", "text": "Audience refused today, you may try again."},
+      "8":  {"code": "refused", "text": "Audience refused today, you may try again."},
+      "9":  {"event": "e156", "text": "Audience permitted, e156."},
+      "10": {"event": "e156", "text": "Audience permitted, e156."},
+      "11": {"event": "e154", "text": "Meet daughter of the mayor, e154."},
+      "12": {"event": "e156", "text": "Audience permitted, e156."}
+    },
+    "temple": {
+      "2":  {"event": "e063", "text": "Anger temple guards, e063."},
+      "3":  {"event": "e060", "text": "Priestess resents a lewd remark, e060."},
+      "4":  {"event": "e158", "text": "Encounter hostile guards, e158."},
+      "5":  {"code": "refused", "text": "Audience refused today, you may try again."},
+      "6":  {"event": "e159", "text": "Must purify yourself, e159"},
+      "7":  {"code": "refused", "text": "Audience refused today, you may try again."},
+      "8":  {"code": "dragons_eye_gate", "event_with": "e155", "event_without": "e153", "text": "Allowed audience if you give temple a Dragon's eye, go to e155; otherwise you must deal with the Master of the Household, e153."},
+      "9":  {"event": "e250", "errata_event": "e150", "text": "Permitted to pay your respects, e250"},
+      "10": {"event": "e159", "text": "You must purify yourself, e159."},
+      "11+": {"event": "e155", "text": "Audience permitted, e155."}
+    },
+    "huldra": {
+      "2":  {"code": "permanent_refusal", "text": "Audience permanently refused, cannot try again."},
+      "3":  {"event": "e154", "text": "Meet Baron's Daughter, e154."},
+      "4":  {"event": "e149", "text": "Must learn court manners, e149."},
+      "5":  {"event": "e158", "text": "Confronted by hostile guards, e158."},
+      "6":  {"code": "refused", "text": "Audience refused today, you may try again."},
+      "7":  {"code": "refused", "text": "Audience refused today, you may try again."},
+      "8":  {"event": "e153", "text": "Encounter the Master of the Household, e153."},
+      "9":  {"event": "e148", "text": "Seneschal requires a bribe, e148."},
+      "10": {"event": "e150", "text": "Pay your respects to the Baron, e150."},
+      "11": {"event": "e150", "text": "Pay your respects to the Baron, e150."},
+      "12": {"event": "e151", "text": "Find favour in the eyes of the Baron, e151."},
+      "13+": {"event": "e152", "text": "Baron becomes your Noble ally, e152."}
+    },
+    "drogat": {
+      "2":  {"event": "e061", "text": "You are the Count's next victim; see e061."},
+      "3":  {"event": "e062", "text": "The Captain of the Guard dislikes your haircut; see e062."},
+      "4":  {"event": "e154", "text": "Meet the daughter of the Count, e154."},
+      "5":  {"event": "e153", "text": "Encounter the Master of the Household, e153."},
+      "6":  {"event": "e158", "text": "Confronted by hostile guards, e158."},
+      "7":  {"code": "rocs_beak_gate", "event_with": "e161", "event_without": "e060", "text": "Gain an audience (e161) if you give the Roc's Beak to the Doorman; otherwise you are deemed unworthy and unwise, and are arrested (e060)."},
+      "8":  {"event": "e148", "text": "Seneschal requires a bribe, e148."},
+      "9":  {"event": "e149", "text": "Must learn court manners, e149."},
+      "10": {"event": "e151", "text": "Find favour in the eyes of the Count, e151."},
+      "11+": {"event": "e161", "text": "Audience granted with Count, e161."}
+    },
+    "aeravir": {
+      "2":  {"event": "e060", "text": "You insult the Lady's dignity, arrested e060."},
+      "3":  {"event": "e159", "text": "You must purify yourself first, e159."},
+      "4":  {"event": "e158", "text": "Untoward remark makes the guards hostile, e158."},
+      "5":  {"event": "e149", "text": "Must learn better court manners, e149."},
+      "6":  {"event": "e153", "text": "Meet the Master of the Household, e153."},
+      "7":  {"code": "griffon_claw_gate", "event_with": "e160", "event_without": "refused", "text": "Gain an audience (e160) if you give the Griffon's Claw, otherwise audience refused but you may try again."},
+      "8":  {"code": "refused", "text": "Audience refused, but you may try again."},
+      "9":  {"event": "e148", "text": "Seneschal requires a bribe, e148."},
+      "10": {"event": "e160", "text": "Audience granted, e160."},
+      "11": {"event": "e154", "text": "Meet daughter of the Lady Aeravir, e154."},
+      "12+": {"event": "e160", "text": "Audience granted, e160."}
+    }
+  },
+  "r212_offering": {
+    "2":  {"code": "impure_temple", "event": "e061", "text": "You commit a magnificent error in the rites, the entire temple becomes impure and abandoned, no longer functions as a temple for the rest of the game. You are arrested and sentenced to death, e061."},
+    "3":  {"code": "good_omens", "text": "Good Omens, but no special result."},
+    "4":  {"code": "curse", "text": "Bad Omens, you are travelling under a curse. Roll one die for each of your followers, any result except a \"1\" means they believe the omens and immediately desert you. You cannot seek to hire any followers (r210) in this hex for the rest of the game."},
+    "5":  {"code": "insulted", "event": "e060", "text": "High Priest insulted by your northern manners, arrested e060."},
+    "6":  {"code": "free_stay", "text": "Good Omens, you get free food (r215) and lodging (r217) tonight."},
+    "7":  {"code": "tomorrow_plus_1", "text": "Favourable Omens for further worship, if you try this Offerings action again tomorrow, you can add one (+1) to your dice roll. Otherwise no effect."},
+    "8":  {"code": "monk_joins", "text": "Gods favour your questions, priests assign a monk to your party. The monk has combat skill 2, endurance 3, serves as a guide when leaving this or any adjacent hex only."},
+    "9":  {"event": "e147", "text": "Special omen and riddle provides a clue to treasures, see e147."},
+    "10": {"code": "priestess_love", "errata_rule": "r228", "text": "Fall in love with priestess (see r229). You immediately escape (r218) with her and can never return to this hex. She is combat skill 2, endurance 4, and has wealth 100 in temple treasures she has stolen!"},
+    "11": {"event": "e155", "text": "The High Priest requires an audience with you; see e155."},
+    "12": {"code": "secret_or_plus_3", "text": "High Priest spends afternoon talking with you, provides you with final clues to some secret information, roll one die: 1,2-e144; 3,4-e145; 5,6-e146. Alternately, instead of the secret information, you can use his influence in attempting Offerings again tomorrow, and add three (+3) to your dice roll here."},
+    "13": {"code": "secret_or_plus_3", "text": "High Priest spends afternoon talking with you, provides you with final clues to some secret information, roll one die: 1,2-e144; 3,4-e145; 5,6-e146. Alternately, instead of the secret information, you can use his influence in attempting Offerings again tomorrow, and add three (+3) to your dice roll here."},
+    "14+": {"code": "staff_of_command", "text": "Gods declare your cause a religious crusade, and the Staff of Command is passed into your hands. If you bring this possession to any hex north of the Tragoth River you will command instant obedience throughout the Northlands, regain your throne and win the game. In the meantime you are given a pair of warrior monks (combat skill 5, endurance 6) with mounts to join your party and help you return northward."}
+  },
+  "r227_trap_locks": {
+    "1": {"code": "poison_needle", "text": "Poison needle inflicts one poisoned wound."},
+    "2": {"code": "acid", "text": "Burning acid explodes; roll one die for the number of wounds suffered."},
+    "3": {"code": "poison_gas", "text": "Poison gas bursts. Roll one die for the number of poison wounds suffered."},
+    "4": {"code": "plague_dust", "text": "Plague dust inflicts a sickness. Roll one die and halve the result, rounding upward. You suffer these many wounds at the end of the day. You will continue to suffer the same number after every day, until you recover. To determine recovery, roll one die after the sickness wounds are inflicted. If this second roll is 4 or higher, you recover. Otherwise, sickness continues."},
+    "5": {"code": "spikes", "text": "Flying spikes and knives explode toward you. Roll one die and add three (+3) for the number of wounds suffered."},
+    "6": {"code": "malfunction", "text": "Trap malfunctions, no wounds suffered."}
+  },
+  "r330_battle_ref": {
+    "2": "r310", "3": "r309", "4": "r308", "5": "r307", "6": "r306",
+    "7": "r305", "8": "r304", "9": "r303", "10": "r302", "11": "r301", "12": "r300"
+  },
+  "r341_conversation": {
+    "2":  {"code": "assassin", "text": "A hired assassin surprises you into combat (r220) and always strikes at you personally."},
+    "3":  {"code": "bandits", "rule": "r308", "text": "Bandits, who may surprise you, see r308."},
+    "4":  {"rule": "r305", "text": "Arrogant and surly, the conversation turns into an argument, r305."},
+    "5":  {"rule": "r331", "amount": 10, "leave_settlement": true, "text": "Character(s) needs 10 gold now, r331; if they join, they will leave your party in a next town, castle or temple you enter in any event."},
+    "6":  {"rule": "r332", "amount": 5, "text": "Character(s) ask for 5 gold now and employment, see r332."},
+    "7":  {"rule": "r333", "text": "Character(s) willing to hire as henchmen, see r333."},
+    "8":  {"rule": "r338", "text": "Character(s) looking for fun and profit, see r338."},
+    "9":  {"rule": "r335", "text": "Character(s) fugitive from local justice, see r335."},
+    "10": {"rule": "r336", "text": "Character(s) down on luck, looking for a turn in fortunes, see r336."},
+    "11": {"rule": "r340", "text": "Character(s) obviously plundering mercenaries, see r340."},
+    "12": {"rule": "r334", "text": "Character(s) discover a common cause with you; see r334."}
+  },
+  "r342_inquiry": {
+    "2":  {"rule": "r309", "text": "You unwittingly give insult; see r309."},
+    "3":  {"rule": "r330", "text": "You are forced into combat, unwillingly; see r330."},
+    "4":  {"rule": "r340", "text": "Character(s) interested in loot, see r340."},
+    "5":  {"rule": "r306", "text": "Character(s) attempt attack on you, see r306."},
+    "6":  {"rule": "r325", "text": "Character(s) uninterested in you, see r325."},
+    "7":  {"code": "talk_further_choice", "text": "Character(s) reveal themselves gradually; you can either talk further (see r341) or let them pass (r325)."},
+    "8":  {"rule": "r333", "text": "Character(s) are for hire; see r333."},
+    "9":  {"rule": "r339", "text": "Character(s) may be for hire, see r339."},
+    "10": {"rule": "r337", "text": "Character(s) may be sympathetic to your cause, see r337."},
+    "11": {"rule": "r338", "text": "Character(s) uninterested, but may be for hire, see r338."},
+    "12": {"rule": "r336", "text": "Character(s) aloof, but might consider joining you, r336."}
+  },
+  "e195_possessions": {
+    "2": "e191", "3": "e186", "4": "e182", "5": "e184", "6": "e181",
+    "7": "e180", "8": "e185", "9": "e193", "10": "e183", "11": "e189", "12": "e192"
+  }
+}
