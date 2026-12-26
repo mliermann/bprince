@@ -254,6 +254,112 @@ class TestAutoplayTactics(unittest.TestCase):
                 out = buf_bench.getvalue()
                 self.assertIn("Games: 2", out)
 
+    def test_step_zero_travel_never_offers_or_chooses_stop_travel(self) -> None:
+        state = self.engine.new_game(seed=44)
+        state.current_hex = "1004"  # Cumry
+        state.moved_today = False
+        self.engine.apply(state, {"type": "action", "action_id": "travel:foot"})
+        self.assertIsNotNone(state.pending_prompt)
+        self.assertEqual(state.pending_prompt.kind, "hex_select")
+        option_ids = [o.id for o in state.pending_prompt.options]
+        self.assertNotIn("stop", option_ids)
+
+        # Even if a custom prompt accidentally included "stop", bot refuses stop_travel before moving
+        state.pending_prompt.options.append(PromptOption(id="stop", label="Stop"))
+        cmd = choose_next_command(state, self.data, strategy=STRATEGY_OPTIMIZED)
+        self.assertIsNotNone(cmd)
+        self.assertEqual(cmd["type"], "move_hex")
+
+    def test_autoplay_caps_news_audience_and_ruins_repeats(self) -> None:
+        from barbarian_prince.engine.state import LogEntry
+
+        state = self.engine.new_game(seed=26)
+        state.current_hex = "1004"
+        state.gold = 20.0
+        state.day = 12
+        state.log = [
+            LogEntry(day=10, category="info", message="Traveled 0904 -> 1004 (forest).", ref_id="r204"),
+            LogEntry(day=10, category="event", message="Audience refused.", ref_id="r211"),
+            LogEntry(day=11, category="event", message="Audience refused.", ref_id="r211"),
+            LogEntry(day=11, category="event", message="Hired 1.", ref_id="r210"),
+            LogEntry(day=12, category="event", message="Hired 2.", ref_id="r210"),
+            LogEntry(day=11, category="event", message="No news.", ref_id="r209"),
+            LogEntry(day=12, category="event", message="No news.", ref_id="r209"),
+        ]
+        state.pending_prompt = _make_prompt("action", ["travel:foot", "audience", "news", "hire"])
+        cmd = choose_next_command(state, self.data, strategy=STRATEGY_OPTIMIZED)
+        self.assertEqual(cmd, {"type": "action", "action_id": "travel:foot"})
+
+        # Ruins capped after 3 searches in same visit
+        ruin_state = self.engine.new_game(seed=15)
+        ruin_state.current_hex = "0207"
+        ruin_state.day = 17
+        ruin_state.log = [
+            LogEntry(day=14, category="info", message="Traveled 0206 -> 0207 (desert).", ref_id="r204"),
+            LogEntry(day=14, category="event", message="Search ruins 1.", ref_id="r208"),
+            LogEntry(day=15, category="event", message="Search ruins 2.", ref_id="r208"),
+            LogEntry(day=16, category="event", message="Search ruins 3.", ref_id="r208"),
+        ]
+        ruin_state.pending_prompt = _make_prompt("action", ["travel:foot", "search_ruins"])
+        cmd2 = choose_next_command(ruin_state, self.data, strategy=STRATEGY_OPTIMIZED)
+        self.assertEqual(cmd2, {"type": "action", "action_id": "travel:foot"})
+
+    def test_autoplay_prioritizes_rich_temple_offering_before_news(self) -> None:
+        state = self.engine.new_game(seed=28)
+        state.current_hex = "1806"
+        state.gold = 30.0
+        state.day = 15
+        state.pending_prompt = _make_prompt("action", ["travel:foot", "news", "audience", "offering_rich", "offering"])
+        cmd = choose_next_command(state, self.data, strategy=STRATEGY_OPTIMIZED)
+        self.assertEqual(cmd, {"type": "action", "action_id": "offering_rich"})
+
+    def test_autoplay_cooldown_prevents_immediate_cumry_boomerang(self) -> None:
+        from barbarian_prince.app.autoplay import _strategic_goal_hexes
+        from barbarian_prince.engine.state import LogEntry
+
+        state = self.engine.new_game(seed=39)
+        state.day = 14
+        state.current_hex = "0904"
+        state.prev_hex = "1004"
+        state.log = [
+            LogEntry(day=10, category="info", message="Traveled 0904 -> 1004 (forest).", ref_id="r204"),
+            LogEntry(day=13, category="info", message="Traveled 1004 -> 0904 (hills).", ref_id="r204"),
+        ]
+        goals = _strategic_goal_hexes(state, self.data)
+        self.assertNotIn("1004", goals)
+
+    def test_autoplay_50_runs_avoid_zero_stop_and_lingering(self) -> None:
+        from collections import Counter
+
+        uniq_total = 0
+        max_single_total = 0
+        stop_no_move = 0
+        for seed in range(1, 51):
+            s = self.engine.new_game(seed=seed)
+            hex_days: Counter[str] = Counter()
+            moved = False
+            steps = 0
+            while s.outcome is None and steps < 800:
+                cmd = choose_next_command(s, self.data, strategy=STRATEGY_OPTIMIZED)
+                if cmd is None:
+                    break
+                if cmd["type"] == "action":
+                    hex_days[s.current_hex] += 1
+                    if cmd["action_id"].startswith("travel:"):
+                        moved = False
+                elif cmd["type"] == "move_hex":
+                    moved = True
+                elif cmd["type"] == "stop_travel" and not moved:
+                    stop_no_move += 1
+                self.engine.apply(s, cmd)
+                steps += 1
+            uniq_total += len(hex_days)
+            max_single_total += hex_days.most_common(1)[0][1] if hex_days else 0
+
+        self.assertEqual(stop_no_move, 0)
+        self.assertGreaterEqual(uniq_total / 50.0, 12.0)
+        self.assertLessEqual(max_single_total / 50.0, 10.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -383,13 +383,26 @@ class GameEngine:
         if state.phase in ("travel", "event") and state.remaining_moves > 0 and state.travel_mode:
             state.phase = "travel"
             allowed = legal_move_hexes(state, self.data, state.travel_mode)
+            if state.moved_today:
+                title = f"Continue Travel ({state.remaining_moves} step(s) left)"
+                text = "Click a highlighted hex to keep moving, or stop for the day."
+                options = [PromptOption(id=h, label=f"Move to {h}") for h in allowed] + [
+                    PromptOption(id="stop", label="Stop Travel for Today")
+                ]
+            else:
+                title = f"Select Destination ({state.travel_mode.title()} — {state.remaining_moves} step(s))"
+                text = "Click a highlighted adjacent hex on the map to move."
+                options = [
+                    PromptOption(id=h, label=f"Move to {h} ({self.data.hex_map.get(h).terrain.title()})")
+                    for h in allowed
+                ]
             state.pending_prompt = Prompt(
                 kind="hex_select",
-                title=f"Continue Travel ({state.remaining_moves} step(s) left)",
-                text="Click a highlighted hex to keep moving, or stop for the day.",
+                title=title,
+                text=text,
                 ref_id="r204",
                 allowed_hexes=allowed,
-                options=[PromptOption(id=h, label=f"Move to {h}") for h in allowed] + [PromptOption(id="stop", label="Stop Travel for Today")],
+                options=options,
             )
             return
 

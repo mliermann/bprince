@@ -46,31 +46,33 @@
 
 *Barbarian Prince* is an unforgiving dice-driven hex-crawl where naive play dies quickly north of the Tragoth River or wastes days repeating low-EV actions. `heuristic_v2` optimizes for **survival-adjusted expected value per day** across five prompt types:
 
-### 3.1 Strategic Destination Planning (`_strategic_goal_hexes` & `_score_hex`)
+### 3.1 Strategic Destination Planning (`_recent_hex_history`, `_strategic_goal_hexes` & `_score_hex`)
 1. **Alternate Victory Sprints (highest priority):**
    - `true_heir_in_party` (`e144`) → target `1212` (Huldra Castle).
    - Holding Royal Helm (`e194`) → target `0101` / `1501` (Ogon / Weshor).
    - Holding `staff_of_command` or active `god_pledge_deadline_day` → target any hex north of the Tragoth River.
 2. **Trophy Liquidation:** Carrying `trollskin` or `rocs_beak` routes immediately to the nearest settlement for guaranteed free sales.
-3. **Anti-Camping Rule (Key `v1 → v2` Fix):** In `heuristic_v1`, leaving the current hex in the target list produced `min_dist == 0`, causing the bot to stall indefinitely on `1004` (Cumry) and `1806` (Temple of Zhor). `heuristic_v2` excludes `state.current_hex` from `goals` **unless** the party is cashing in an active `offering_bonus_tomorrow > 0` at an unimpure temple.
+3. **Anti-Camping, Dwell Cooldowns & Castle Routing:** `_recent_hex_history()` parses `state.log` cleanly (zero `GameState` mutation) to track per-hex stay duration, days since last visit, and per-stay action repetitions (`r208`–`r212`). `_strategic_goal_hexes()` excludes `state.current_hex` (unless cashing an active `offering_bonus_tomorrow > 0`), applies visit cooldowns (`5` days for Major Castles `1212`/`0323`/`1923`; `8` days for ordinary towns/temples/ruins) and cumulative visit caps (`18` / `10`), and stops the `1004 Cumry` boomerang loop. Unvisited southern settlements/ruins gain `+6.0` novelty; major castles gain `+10.0`.
 4. **Tragoth River Avoidance:** Until holding a win condition, hexes north of the Tragoth carry a `-22.0` penalty (patrol risk & `e002` Mercenary Royal Guardsmen), while crossing south grants `+14.0`.
-5. **Road & Terrain Risk Weighting:**
-   - Roads receive `+5.0` (never get lost on a road, lower encounter frequency).
+5. **Road & Lost-Risk Weighting:**
+   - Roads receive `+6.5` (never get lost on a road, lower encounter frequency).
    - Safe foraging terrains get bonuses (`farmland +2.5`, `countryside +1.5`, `forest +0.2`).
-   - Hazardous/slowing terrains are penalized (`hills -0.8`, `mountains -4.0`, `swamp -5.0`, waterless `desert -8.0` when low on food or `-3.5` otherwise).
-   - Banned hexes take `-15.0`; trivial backtracking to `prev_hex` takes `-8.0`.
-6. **Cache Recovery & Mid-Travel Stops:** Stored caches receive `+18.0`, and `_choose_hex()` halts mid-day (`stop_travel`) if the party lands on a cache, an unbanned settlement with an available audience, or ruins while healthy (`END >= 6`).
+   - Hazardous/high-lost-risk terrains are penalized unless on a road or guided/airborne: `hills -0.8`, `mountains -6.5` (`-4.0` road/guided), `swamp -9.0` (`-5.0` road/guided, avoiding `r205` 5+ trap), waterless `desert -8.0` when low on food (`-3.5` otherwise).
+   - Banned hexes take `-15.0`; trivial backtracking to `prev_hex` takes `-10.0`.
+6. **Cache Recovery & Zero-Step `stop_travel` Guard:** Stored caches receive `+18.0`. `_pump_state()` and `_choose_hex()` forbid `stop_travel` until `state.moved_today` is `True` (fixing 0-hex travel dead-days), while mid-travel halts on unvisited/cooled-down settlements (`gap >= 5`), caches, or ruins when `END >= 6`.
 
 ### 3.2 Daily Action Priority Ladder (`_choose_action`)
 1. **Free Wins & Sales:** `depose_huldra`, `sell_trollskin`, `sell_rocs_beak`.
 2. **Free Preparation Within Load Limits:** `buy_food` up to `max(6, daily_need * 3)` only when `used_load + 5 <= max_load` and `gold >= 5`; `buy_clothes` when `gold >= 15` and audiences are not banned.
-3. **Wound Management:** Rest in settlements at `END <= max_end - 2`; rest in the wilderness only when critical (`END <= 4`) to avoid burning too many of the 70 days.
+3. **Wound Management:** Rest in settlements only when `END <= max_end - 3` and `stay_days <= 4` (prevents town camping over light scratches); rest in wilderness when `END <= 4`.
 4. **Victory Sprint / Cache / Escape Tragoth:** Travel immediately using the fastest available mode (`airborne` → `mounted` → `foot` → `raft`).
-5. **Temple Offering Exploitation (Key `v1 → v2` Fix):** Whenever standing in an unimpure temple with `offering_bonus_tomorrow > 0`, immediately commit `offering_rich` (or `offering`) to chase `r212` roll `14+` (*Staff of Command*) and high-gold/true-love outcomes. (`v1` mistakenly gated offerings behind `offering_bonus_tomorrow == 0`, wasting the stacked `+1`/`+3` bonus.)
-6. **Compact Escort Hiring:** Keep party size under 3 living members when `gold >= 18`. Small escorts buffer lethal damage and shield the Prince from targeted hazards (notably `e082` Spectre astral-plane banishment) without ballooning daily wages or food loads.
-7. **Cutpurse-Protected `news` (`v1 → v2` Fix):** `r209` roll `8` (5/36 = 13.9%) triggers a cutpurse stealing **half of all carried gold**. `heuristic_v2` restricts `news` to `gold < 40` and `day < 55`.
-8. **Ruins & Audiences:** Search ruins when `END >= 6`; take audiences when `END >= 5` (major source of gold and noble allies).
-9. **Speculative Temple Offerings:** When `25 <= gold < 350` and `day < 52`, invest in `offering_rich`; at `10 <= gold < 25` and `day < 45`, use standard `offering`.
+5. **Temple Offering Priority:** Commit `offering_rich` / `offering` immediately on active `offering_bonus_tomorrow > 0` OR before `news`/`audience` at unimpure temples (up to `2` offerings per visit at `18 <= gold < 380` or `5 <= gold < 18`) to pursue `r212` roll `14+` (*Staff of Command*) and `100 gp` Priestess events.
+6. **Per-Stay Capped Settlement & Ruins Actions (`max_stay` = `6` Castles / `4` Towns & Ruins):**
+   - **Hire (`<= 2` tries/stay):** Target compact escort (`< 2` unless `gold >= 45` where cap is `3`, `gold >= 20`) to control daily wage drain.
+   - **Audience (`<= 3` Castles / `<= 2` Towns):** Require `END >= 5`; prioritize `1212 Huldra`, `0323 Drogat`, `1923 Aeravir` for Noble Allies (`e152`) rather than spamming town mayors.
+   - **Ruins (`<= 3` tries/stay):** Require `END >= 6`.
+   - **News (`<= 2` tries/stay, `1` if `news_bonus` & `cheap_lodging` active):** Kept under `< 40 gp` and `day < 55` to guard against `r209` roll `8` cutpurses while eliminating multi-week town news loops.
+7. **Exploration Fallback:** Travel onward along the southern road network.
 
 ### 3.3 Encounter Choices (`_choose_event_choice`)
 - **`e002` (Mercenary Royal Guardsmen):** Bribe when `gold >= 30` and wounded (`END <= 6`); otherwise negotiate, then evade.
@@ -102,23 +104,24 @@ Measured headlessly via `run_benchmark(num_games=500, start_seed=1)` on the exac
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `random_baseline` | 1 | **0.2%** | 1.0× | 18.3 | 56d | 8.7 gp | 501 gp |
 | `heuristic_v1` | 10 | **2.0%** | 10.0× | 43.9 | 13d | 25.1 gp | 737 gp |
-| `heuristic_v2` | **19** | **3.8%** | **19.0×** | 42.8 | **13d** | **44.0 gp** | 598 gp |
+| `heuristic_v2` *(prior)* | 19 | **3.8%** | 19.0× | 42.8 | 13d | **44.0 gp** | 598 gp |
+| `heuristic_v2` *(anti-lingering)* | **24** | **4.8%** | **24.0×** | 38.2 | **13d** | 26.1 gp | **636 gp** |
 
 ### `heuristic_v2` Outcome Breakdown (500 Games)
-- **Victories (19):**
-  - 12× accumulated `500+ gp`
-  - 6× Noble Ally castle victories
-  - 1× Royal Helm (`e194`) returned to Weshor (`1501`)
-- **Defeats (481):**
-  - 233× slain in combat
-  - 188× Day 70 time limit expired
-  - 32× Spectre astral plane banishment (`e082`)
-  - 26× executed by headsman (`e061`)
+- **Victories (24):**
+  - 14× Noble Ally castle victories (`13×` Lord/Baron army pledges, `1×` Count Drogat)
+  - 8× amassed `500+ gp` (`best: 636 gp`)
+  - 2× Royal Helm (`e194`) returned
+- **Defeats (476):**
+  - 320× slain in combat
+  - 107× Day 70 time limit expired *(down from `223` in `v1` and `188` in prior `v2`)*
+  - 28× Spectre astral plane banishment (`e082`)
+  - 18× executed by headsman (`e061`)
+  - 2× turned into a frog by a witch
   - 1× marsh gas
-  - 1× witch
 
 ### Key Takeaways
-- Fixing temple bonus cash-ins, anti-camping goal selection, the `r209` cutpurse gold guard, and the `r215c` farmland hunting hazard nearly **doubled** win rate (`2.0% → 3.8%`) and raised average final gold by **75%** (`25.1 → 44.0 gp`) while cutting Day 70 timeouts from `223` to `188`.
+- Preventing 0-hex `stop_travel` stalls, capping `news`/`audience`/`ruins`/`hire` repeats per stay, prioritizing temples & major castles (`1212`/`0323`/`1923`), and adding visit cooldowns raised unique hexes explored from `9.4 → 15.1` (+61%), cut max single-hex dwell time from `24.5 → 7.4` days (-70%), dropped Day-70 timeouts from `188 → 107`, and lifted win rate to **`4.8%` (24.0× baseline)**.
 
 ---
 

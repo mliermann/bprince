@@ -92,7 +92,7 @@ export const PROJECTS: ProjectOverview[] = [
     highlights: [
       'Complete 460-hex Northlands map (Tragoth & Nesser rivers, ruins, temples, towns, castles) plus interactive bp-map-editor verifier.',
       'Rich end-of-game chronicle generator summarizing victories, defeats, combat tallies, enemies faced, and titled event highlights.',
-      '500-seed verified heuristic_v2 policy achieving a 19x win-rate improvement over random baseline play with Staff, Helm, and Heir sprints.',
+      '500-seed verified heuristic_v2 policy achieving a 24x win-rate lift (4.8%) via anti-lingering dwell cooldowns, per-stay action caps, castle/temple routing, and Staff/Helm/Heir sprints.',
     ],
     desktopCmd: 'uv run bp-game',
     autoplayCmd: 'uv run bp-autoplay --seed 1981',
@@ -313,13 +313,13 @@ export const BARBARIAN_PRINCE_BENCHMARKS: BarbarianPrinceBenchmarkRow[] = [
   },
   {
     strategy: 'heuristic_v2',
-    winsOf500: '19 / 500',
-    winRate: '3.8%',
-    vsBaseline: '19.0x',
-    avgDays: '42.8',
+    winsOf500: '24 / 500',
+    winRate: '4.8%',
+    vsBaseline: '24.0x',
+    avgDays: '38.2',
     bestWin: '13d',
-    avgGold: '44.0 gp',
-    bestGold: '598 gp',
+    avgGold: '26.1 gp',
+    bestGold: '636 gp',
     isFeatured: true,
   },
 ];

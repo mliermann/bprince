@@ -872,10 +872,10 @@ export function App() {
                   </p>
                 </div>
                 <div className="rounded-xl border border-[#E5E2DA] bg-white p-5 space-y-2">
-                  <h4 className="font-semibold text-zinc-900">Anti-Camping &amp; Temple Bonuses</h4>
+                  <h4 className="font-semibold text-zinc-900">Anti-Lingering &amp; Castle Routing</h4>
                   <p>
-                    Excludes the occupied hex from destination goals unless cashing in a stacked temple offering bonus,
-                    and protects large gold purses from cutpurse risk during news inquiries.
+                    Forbids 0-hex stop-travel dead days, caps town news/audience/ruins loops per stay, enforces
+                    post-visit cooldowns, and prioritizes temples and major castles over Cumry boomerang loops.
                   </p>
                 </div>
                 <div className="rounded-xl border border-[#E5E2DA] bg-white p-5 space-y-2">
