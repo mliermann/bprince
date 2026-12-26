@@ -96,10 +96,12 @@ class TitleView:
                     bx += bw + gap
 
                 prof = parent.session.profile
-                bot_raw = parent.session.saves.load_bot_stats().get("strategies", {}).get("heuristic_v1", {})
+                from ...app.autoplay import STRATEGY_OPTIMIZED  # noqa: PLC0415
+
+                bot_raw = parent.session.saves.load_bot_stats().get("strategies", {}).get(STRATEGY_OPTIMIZED, {})
                 footer = (
                     f"Captain Record: {prof.victories}W / {prof.defeats}L · Next Cunning: {cunning_str}  |  "
-                    f"Bot (heuristic_v1): {bot_raw.get('victories', 0)}W / {bot_raw.get('games', 0)} games"
+                    f"Bot ({STRATEGY_OPTIMIZED}): {bot_raw.get('victories', 0)}W / {bot_raw.get('games', 0)} games"
                 )
                 arcade.draw_text(footer, cx, 42, theme.TEXT_MUTED, 11, anchor_x="center")
                 arcade.draw_text(

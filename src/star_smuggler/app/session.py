@@ -8,6 +8,7 @@ from ..engine.config import DifficultyConfig
 from ..engine.data_loader import GameData, load_game_data
 from ..engine.engine import GameEngine
 from ..engine.state import GameState, Prompt, StepResult
+from .autoplay import STRATEGY_OPTIMIZED
 from .save_manager import PlayerProfile, SaveManager
 
 
@@ -74,7 +75,7 @@ class GameSession:
 
     def _record_bot_run(self, state: GameState) -> None:
         all_stats = self.saves.load_bot_stats()
-        strat = "heuristic_v1"
+        strat = STRATEGY_OPTIMIZED
         bucket = all_stats.setdefault("strategies", {}).setdefault(
             strat,
             {"games": 0, "victories": 0, "defeats": 0, "avg_days": 0.0, "best_wealth": 0},

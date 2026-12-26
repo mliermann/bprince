@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from ..app.autoplay import STRATEGY_OPTIMIZED, STRATEGY_RANDOM, run_benchmark
+from ..app.autoplay import STRATEGY_OPTIMIZED, STRATEGY_RANDOM, STRATEGY_V1, run_benchmark
 from ..app.save_manager import SaveManager
 from ..engine.config import DifficultyConfig
 from ..engine.engine import GameEngine
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     p_auto.add_argument("--max-days", type=int, default=80)
     p_auto.add_argument("--pattern", default="1", choices=("1", "2", "3", "4", "5", "6", "random"))
     p_auto.add_argument("--novice", action="store_true")
-    p_auto.add_argument("--strategy", default=STRATEGY_OPTIMIZED, choices=(STRATEGY_OPTIMIZED, STRATEGY_RANDOM))
+    p_auto.add_argument("--strategy", default=STRATEGY_OPTIMIZED, choices=(STRATEGY_OPTIMIZED, STRATEGY_V1, STRATEGY_RANDOM))
     p_auto.add_argument("--save-stats", action="store_true")
     p_auto.set_defaults(func=_cmd_autoplay)
 

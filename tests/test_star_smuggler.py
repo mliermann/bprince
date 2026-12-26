@@ -10,6 +10,7 @@ from pathlib import Path
 from star_smuggler.app.autoplay import (
     STRATEGY_OPTIMIZED,
     STRATEGY_RANDOM,
+    STRATEGY_V1,
     choose_bot_action,
     run_benchmark,
 )
@@ -281,7 +282,7 @@ class TestStarSmugglerMechanics(unittest.TestCase):
             sess.start_new(seed=89, config=DifficultyConfig(starting_loan=1000, starting_cash=1500), is_bot_run=True)
             sess.apply("action:pay_loan:1000")
             self.assertEqual(sm.load_profile().victories, 1)
-            self.assertEqual(sm.load_bot_stats()["strategies"]["heuristic_v1"]["victories"], 1)
+            self.assertEqual(sm.load_bot_stats()["strategies"][STRATEGY_OPTIMIZED]["victories"], 1)
 
     def test_audio_classifier_and_headless_fallback(self) -> None:
         cue = classify_step_sound([], "action", "combat", "a", "a", None, 100, 100, 0, 0)
@@ -295,11 +296,54 @@ class TestStarSmugglerMechanics(unittest.TestCase):
         moves = legal_local_moves(st, self.data)
         self.assertGreater(len(moves), 0)
 
+    def test_heuristic_v2_daring_smuggler_and_guards(self) -> None:
+        # Medical action guard when broke prevents infinite cash=0 loop
+        st = self.engine.new_game(seed=1016).state
+        st.current_node = "talitar_p1L_city"
+        st.duke.wounds = 3
+        st.money_on_hand = 0
+        pr = self.engine.build_prompt(st)
+        act = choose_bot_action(st, pr, self.data, strategy=STRATEGY_OPTIMIZED, rng=random.Random(1))
+        self.assertNotEqual(act, "action:medical")
+
+        # Space combat hull damage guard breaks away cleanly before destruction
+        st2 = self.engine.new_game(seed=1000).state
+        st2.current_node = "imperia_p1_station"
+        st2.ship.hull_hits = 2
+        start_combat(
+            st2,
+            source_event="e159",
+            title="Test Space Ambush",
+            enemies=[EnemyUnit(name="Thugs", marksmanship=4, hand_to_hand=4, max_endurance=6)],
+            is_space=True,
+        )
+        pr2 = self.engine.build_prompt(st2)
+        self.assertEqual(choose_bot_action(st2, pr2, self.data, strategy=STRATEGY_OPTIMIZED), "combat:escape")
+
+        # Daring Smuggler takes syndicate wagers when bankrolled whereas heuristic_v1 declines
+        from star_smuggler.engine.state import Prompt, PromptOption
+        st3 = self.engine.new_game(seed=42).state
+        st3.money_on_hand = 1500
+        wager_prompt = Prompt(
+            kind="choice",
+            title="r334: High-Stakes Syndicate Dice",
+            body="Double or nothing.",
+            options=[
+                PromptOption(id="ev_wager:r334:300", label="Bet 300 S"),
+                PromptOption(id="ev_skip:r334", label="Walk away"),
+            ],
+        )
+        self.assertEqual(choose_bot_action(st3, wager_prompt, self.data, strategy=STRATEGY_OPTIMIZED), "ev_wager:r334:300")
+        self.assertEqual(choose_bot_action(st3, wager_prompt, self.data, strategy=STRATEGY_V1), "ev_skip:r334")
+
     def test_autoplay_benchmark_and_150_fuzz_campaigns(self) -> None:
         bench_opt = run_benchmark(games=15, strategy=STRATEGY_OPTIMIZED, base_seed=2000, max_days=30, config=DifficultyConfig(novice_mode=True))
+        bench_v1 = run_benchmark(games=5, strategy=STRATEGY_V1, base_seed=2050, max_days=20)
         bench_rnd = run_benchmark(games=10, strategy=STRATEGY_RANDOM, base_seed=2100, max_days=20)
         self.assertEqual(bench_opt.games, 15)
+        self.assertEqual(bench_v1.games, 5)
         self.assertEqual(bench_rnd.games, 10)
+        self.assertGreater(bench_opt.total_jumps, 0)
 
         # 150 seeded headless fuzz campaigns checking zero crashes and valid prompts
         for seed in range(1, 151):

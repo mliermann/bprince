@@ -24,3 +24,8 @@ uv run ss-cli play --seed 1982
 # Run autoplay benchmark (optionally --novice or --save-stats)
 uv run ss-cli autoplay --games 25 --save-stats
 ```
+
+## Autoplay Strategy Documentation
+
+See [`docs/STAR_SMUGGLER_AUTOPLAY.md`](../../docs/STAR_SMUGGLER_AUTOPLAY.md) for the `heuristic_v2` ("Daring Smuggler") policy design and 20-game headless benchmark evaluation against `heuristic_v1` and `random_baseline`.
+
