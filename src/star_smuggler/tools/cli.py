@@ -48,6 +48,37 @@ def _cmd_play(args: argparse.Namespace) -> int:
 
 def _cmd_autoplay(args: argparse.Namespace) -> int:
     cfg = DifficultyConfig(connection_pattern=args.pattern, novice_mode=args.novice)
+    if args.watch:
+        import random
+        import time
+
+        from ..app.autoplay import choose_bot_action
+
+        eng = GameEngine()
+        res = eng.new_game(seed=args.seed, config=cfg)
+        state, prompt = res.state, res.prompt
+        rng = random.Random(args.seed * 997)
+        steps = 0
+        print(f"=== STAR SMUGGLER HEADLESS AUTOPLAY WATCH ({args.strategy}, seed={args.seed}, novice={args.novice}) ===")
+        while state.outcome is None and state.day <= args.max_days and steps < 2400:
+            act = choose_bot_action(state, prompt, eng.data, strategy=args.strategy, rng=rng)
+            res = eng.apply(state, act)
+            state, prompt = res.state, res.prompt
+            steps += 1
+            for entry in res.new_logs:
+                if entry.category != "dice":
+                    ref = f"[{entry.ref_id}] " if entry.ref_id else ""
+                    print(f"  D{entry.day:02d} {ref}{entry.message}")
+            if args.delay > 0:
+                time.sleep(args.delay)
+        print(
+            f"\n=== {(state.outcome or 'TIMEOUT').upper()} (Day {state.day}, "
+            f"Wealth {state.total_wealth:,} S, Loan {state.loan_principal:,} S, Jumps {state.total_jumps}) ==="
+        )
+        if state.outcome_reason:
+            print(state.outcome_reason)
+        return 0
+
     stats = run_benchmark(
         games=args.games,
         strategy=args.strategy,
@@ -87,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     p_play.add_argument("--novice", action="store_true")
     p_play.set_defaults(func=_cmd_play)
 
-    p_auto = sub.add_parser("autoplay", help="Run headless autoplay benchmark")
+    p_auto = sub.add_parser("autoplay", help="Run headless autoplay benchmark or watch mode")
     p_auto.add_argument("--games", type=int, default=25)
     p_auto.add_argument("--seed", type=int, default=1000)
     p_auto.add_argument("--max-days", type=int, default=80)
@@ -95,11 +126,28 @@ def main(argv: list[str] | None = None) -> int:
     p_auto.add_argument("--novice", action="store_true")
     p_auto.add_argument("--strategy", default=STRATEGY_OPTIMIZED, choices=(STRATEGY_OPTIMIZED, STRATEGY_V1, STRATEGY_RANDOM))
     p_auto.add_argument("--save-stats", action="store_true")
+    p_auto.add_argument("--watch", action="store_true", help="Watch a single automated campaign log step-by-step")
+    p_auto.add_argument("--delay", type=float, default=0.0, help="Delay (seconds) between watched autoplay steps")
     p_auto.set_defaults(func=_cmd_autoplay)
 
     args = parser.parse_args(argv)
     return int(args.func(args))
 
 
+def main_autoplay(argv: list[str] | None = None) -> int:
+    """Direct entrypoint for `uv run ss-autoplay`."""
+    raw = list(sys.argv[1:] if argv is None else argv)
+    return main(["autoplay", *raw])
+
+
+def main_autoplay_novice(argv: list[str] | None = None) -> int:
+    """Direct entrypoint for `uv run ss-autoplay-novice`."""
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if "--novice" not in raw:
+        raw = ["--novice", *raw]
+    return main(["autoplay", *raw])
+
+
 if __name__ == "__main__":
     sys.exit(main())
+

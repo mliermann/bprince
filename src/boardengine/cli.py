@@ -201,5 +201,30 @@ def main(argv: list[str] | None = None) -> int:
     return 1
 
 
+def main_autoplay(argv: list[str] | None = None) -> int:
+    """Direct entrypoint for `uv run boardengine-autoplay`."""
+    import sys
+
+    raw = list(sys.argv[1:] if argv is None else argv)
+    value_flags = {"--games", "--seed", "--strategy", "--overlay", "--max-steps"}
+    has_pack = False
+    skip_next = False
+    for token in raw:
+        if skip_next:
+            skip_next = False
+            continue
+        if token in value_flags:
+            skip_next = True
+            continue
+        if token.startswith("-"):
+            continue
+        has_pack = True
+        break
+    if not has_pack:
+        raw = ["packs/ashen_road", *raw]
+    return main(["autoplay", *raw])
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
+

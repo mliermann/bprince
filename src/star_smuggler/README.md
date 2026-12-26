@@ -21,8 +21,10 @@ uv run ss-game
 # Play interactively in the terminal
 uv run ss-cli play --seed 1982
 
-# Run autoplay benchmark (optionally --novice or --save-stats)
-uv run ss-cli autoplay --games 25 --save-stats
+# Headless autoplay commands (defined in pyproject.toml)
+uv run ss-autoplay --games 25 --save-stats
+uv run ss-autoplay --watch --seed 1982 --max-days 100
+uv run ss-autoplay-novice --games 20 --max-days 100 --save-stats
 ```
 
 ## Autoplay Strategy Documentation

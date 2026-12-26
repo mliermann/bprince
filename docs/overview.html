@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Heritage Tabletop Conversions — Project Overview &amp; uv Guide</title>
+    <style>
+      :root {
+        --bg: #faf9f6;
+        --surface: #ffffff;
+        --surface-muted: #f3f1ec;
+        --ink: #18181b;
+        --muted: #52525b;
+        --border: #e5e2da;
+        --accent: #1d4ed8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 15px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+        padding: 18px 24px;
+      }
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+      }
+      header .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 700;
+        font-size: 18px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      nav a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        margin-left: 22px;
+      }
+      nav a:hover { color: var(--ink); }
+      main { padding: 40px 24px 64px; }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(2rem, 4vw, 3rem);
+        line-height: 1.1;
+        margin: 8px 0 14px;
+        max-width: 18ch;
+      }
+      h2 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 24px;
+        margin: 0 0 10px;
+      }
+      h3 { font-size: 17px; margin: 0 0 6px; }
+      .kicker { font-size: 12px; color: var(--muted); }
+      .lead { color: var(--muted); max-width: 68ch; margin: 0 0 24px; }
+      section { padding: 36px 0; border-bottom: 1px solid var(--border); }
+      section:last-of-type { border-bottom: none; }
+      .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+      .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+      .kpi { padding: 18px 20px; border-right: 1px solid var(--border); }
+      .kpi:last-child { border-right: none; }
+      .kpi .val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px; }
+      .card.muted { background: var(--surface-muted); margin-top: 20px; }
+      code, pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 13px;
+      }
+      pre {
+        background: #18181b;
+        color: #f4f4f5;
+        padding: 12px 14px;
+        border-radius: 8px;
+        overflow-x: auto;
+        margin: 12px 0 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      th, td {
+        padding: 11px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+      }
+      th { background: #f6f4ee; font-weight: 600; color: var(--muted); font-size: 12px; }
+      tr:last-child td { border-bottom: none; }
+      .highlight { background: #eff6ff; font-weight: 600; }
+      footer {
+        border-top: 1px solid var(--border);
+        background: var(--surface-muted);
+        padding: 24px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      @media (max-width: 720px) {
+        .kpi { border-right: none; border-bottom: 1px solid var(--border); }
+        .kpi:last-child { border-bottom: none; }
+        nav a { margin-left: 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="#top">Heritage Tabletop Conversions</a>
+        <nav aria-label="Primary">
+          <a href="#projects">Projects</a>
+          <a href="#uv-commands">uv Commands</a>
+          <a href="#benchmarks">Benchmarks</a>
+          <a href="#licensing">Architecture &amp; License</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top" class="wrap">
+      <section style="padding-top: 8px;">
+        <div class="kicker">Python 3.11 &middot; Arcade 3.3 &middot; uv &middot; Pydantic v2</div>
+        <h1>Classic Solitaire Strategy, Rebuilt in Python</h1>
+        <p class="lead">
+          Standalone headless rules engines and Arcade desktop conversions of the Heritage USA classics
+          <strong>Barbarian Prince</strong> (1981) and <strong>Star Smuggler</strong> (1982), plus the
+          companion <strong>boardengine</strong> pack runner and one-command <code>uv run</code> headless autoplay CLIs.
+        </p>
+
+        <div class="grid-4">
+          <div class="kpi">
+            <div class="kicker">Conversion Engines</div>
+            <div class="val">3</div>
+            <div class="kicker">Barbarian Prince &middot; Star Smuggler &middot; BoardEngine</div>
+          </div>
+          <div class="kpi">
+            <div class="kicker">Digitized Map Hexes</div>
+            <div class="val">460</div>
+            <div class="kicker">Northlands hex grid &amp; Pavonis Sector nodes</div>
+          </div>
+          <div class="kpi">
+            <div class="kicker">Star Smuggler Events</div>
+            <div class="val">140+</div>
+            <div class="kicker">Triggered across 20-seed heuristic runs</div>
+          </div>
+          <div class="kpi">
+            <div class="kicker">uv Script Commands</div>
+            <div class="val">12</div>
+            <div class="kicker">Desktop UI, terminal play, and headless bots</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="projects">
+        <h2>01. Repository Projects</h2>
+        <p class="lead">Each flagship title decouples pure standard-library simulation state from Arcade desktop views and save persistence.</p>
+        <div class="grid-2">
+          <article class="card">
+            <div class="kicker">01 &middot; 1982 Heritage USA &middot; Pavonis Sector</div>
+            <h3>Star Smuggler (<code>src/star_smuggler/</code>)</h3>
+            <p class="lead" style="margin-bottom: 12px;">
+              Follow Duke Springer across 7 star systems, orbital stations, and planetary districts to pay off a 120,000 S starship mortgage via contraband runs, bribery, ship upgrades, and multi-system banking.
+            </p>
+            <pre>uv run ss-game
+uv run ss-autoplay --watch --seed 1982
+uv run ss-autoplay-novice --games 25 --save-stats</pre>
+          </article>
+
+          <article class="card">
+            <div class="kicker">02 &middot; 1981 Heritage USA &middot; Arnold Hendrick</div>
+            <h3>Barbarian Prince (<code>src/barbarian_prince/</code>)</h3>
+            <p class="lead" style="margin-bottom: 12px;">
+              Play through Cal Arath's 70-day Northlands campaign with exact clamped combat resolution (r220c), community errata toggle, interactive hex verifier, and end-of-game chronicle summaries.
+            </p>
+            <pre>uv run bp-game
+uv run bp-autoplay --seed 1981
+uv run bp-benchmark --games 100</pre>
+          </article>
+        </div>
+
+        <article class="card muted">
+          <div class="kicker">03 &middot; ADR-011 Companion Engine (Deprioritized)</div>
+          <h3>BoardEngine (<code>src/boardengine/</code>)</h3>
+          <p class="lead" style="margin-bottom: 8px;">
+            Generic data- and <code>.bdgl</code>-driven board game VM hosting <code>packs/ashen_road</code> and pack validators. Active development prioritizes Star Smuggler and Barbarian Prince.
+          </p>
+          <pre>uv run boardengine-autoplay packs/ashen_road --games 25 --save-stats</pre>
+        </article>
+      </section>
+
+      <section id="uv-commands">
+        <h2>02. Headless Autoplay &amp; <code>uv run</code> Options</h2>
+        <p class="lead">
+          First sync dependencies with <code>uv sync --extra dev</code>. Dedicated headless entry points declared in <code>pyproject.toml</code> avoid memorizing nested subcommands:
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Script (<code>uv run ...</code>)</th>
+              <th>Project</th>
+              <th>Primary Options</th>
+              <th>Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>uv run bp-autoplay</code></td>
+              <td>Barbarian Prince</td>
+              <td><code>--seed --strategy --delay --games N --reset-bot-stats</code></td>
+              <td>Watches a single automated campaign in stdout by default (or benchmarks <code>N</code> games when passed <code>--games N</code> / <code>--benchmark N</code>).</td>
+            </tr>
+            <tr>
+              <td><code>uv run bp-benchmark</code></td>
+              <td>Barbarian Prince</td>
+              <td><code>--games N --seed --strategy heuristic_v2|random_baseline</code></td>
+              <td>Runs 25 headless Barbarian Prince games by default and writes <code>bot_stats.json</code>.</td>
+            </tr>
+            <tr>
+              <td><code>uv run ss-autoplay</code></td>
+              <td>Star Smuggler</td>
+              <td><code>--games N --seed --max-days --novice --strategy --save-stats --watch --delay</code></td>
+              <td>Runs headless Star Smuggler benchmarks or watches a single campaign turn-by-turn (<code>--watch</code>).</td>
+            </tr>
+            <tr>
+              <td><code>uv run ss-autoplay-novice</code></td>
+              <td>Star Smuggler</td>
+              <td><code>--games N --seed --max-days --strategy --save-stats --watch</code></td>
+              <td>Shortcut preset running headless Star Smuggler autoplay with <code>--novice</code> enabled.</td>
+            </tr>
+            <tr>
+              <td><code>uv run boardengine-autoplay</code></td>
+              <td>BoardEngine</td>
+              <td><code>[pack_path] --games N --seed --strategy --max-steps --save-stats</code></td>
+              <td>Benchmarks any validated game pack (defaults to <code>packs/ashen_road</code> when omitted).</td>
+            </tr>
+            <tr>
+              <td><code>uv run bp-cli</code> / <code>uv run ss-cli</code></td>
+              <td>Both Flagships</td>
+              <td><code>bp-cli [--autoplay|--benchmark N]</code> &middot; <code>ss-cli {play,autoplay}</code></td>
+              <td>Interactive terminal play or full subcommand interface.</td>
+            </tr>
+            <tr>
+              <td><code>uv run bp-game</code> / <code>uv run ss-game</code></td>
+              <td>Desktop UI</td>
+              <td><code>uv run bp-map-editor</code> &middot; <code>uv run boardengine-ui</code></td>
+              <td>Launches Arcade 3.3 windowed editions with live map rendering and Autoplay Watch mode.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="benchmarks">
+        <h2>03. Verified Headless Autoplay Benchmarks</h2>
+        <p class="lead">Star Smuggler metrics across 20 deterministic seeds (<code>1000..1019</code>, 100-day horizon) and Barbarian Prince metrics across 500 seeds (<code>1..500</code>):</p>
+
+        <h3 style="margin-top: 12px;">Star Smuggler (20 Seeds &times; 100 Days)</h3>
+        <table style="margin-bottom: 24px;">
+          <thead>
+            <tr>
+              <th>Strategy</th>
+              <th>Difficulty</th>
+              <th>W / D / T</th>
+              <th>Win Rate</th>
+              <th>Avg Wealth (Peak)</th>
+              <th>Unique Nodes</th>
+              <th>Unique Systems</th>
+              <th>Wagers</th>
+              <th>Event Refs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>random_baseline</code></td>
+              <td>Standard (120k)</td>
+              <td>0 / 20 / 0</td>
+              <td>0.0%</td>
+              <td>432 S (1,500 S)</td>
+              <td>5.9</td>
+              <td>2.00</td>
+              <td>2</td>
+              <td>70</td>
+            </tr>
+            <tr>
+              <td><code>heuristic_v1</code></td>
+              <td>Standard (120k)</td>
+              <td>0 / 11 / 9</td>
+              <td>0.0%</td>
+              <td>1,587 S (3,740 S)</td>
+              <td>1.1</td>
+              <td>1.00</td>
+              <td>0</td>
+              <td>25</td>
+            </tr>
+            <tr class="highlight">
+              <td><code>heuristic_v2</code></td>
+              <td>Standard (120k)</td>
+              <td>0 / 11 / 9</td>
+              <td>0.0%</td>
+              <td>6,313 S (23,999 S)</td>
+              <td>41.7</td>
+              <td>6.50</td>
+              <td>65</td>
+              <td>137</td>
+            </tr>
+            <tr class="highlight">
+              <td><code>heuristic_v2</code></td>
+              <td>Novice (25k)</td>
+              <td>4 / 7 / 9</td>
+              <td>20.0%</td>
+              <td>8,996 S (21,492 S)</td>
+              <td>43.5</td>
+              <td>6.55</td>
+              <td>77</td>
+              <td>140</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Barbarian Prince (500 Seeds)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Strategy</th>
+              <th>Wins / 500</th>
+              <th>Win Rate</th>
+              <th>Lift vs Random</th>
+              <th>Avg Days</th>
+              <th>Best Win</th>
+              <th>Avg Gold</th>
+              <th>Best Gold</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>random_baseline</code></td>
+              <td>1</td>
+              <td>0.2%</td>
+              <td>1.0x</td>
+              <td>18.3d</td>
+              <td>56d</td>
+              <td>8.7 gp</td>
+              <td>501 gp</td>
+            </tr>
+            <tr>
+              <td><code>heuristic_v1</code></td>
+              <td>10</td>
+              <td>2.0%</td>
+              <td>10.0x</td>
+              <td>43.9d</td>
+              <td>13d</td>
+              <td>25.1 gp</td>
+              <td>737 gp</td>
+            </tr>
+            <tr class="highlight">
+              <td><code>heuristic_v2</code></td>
+              <td>19</td>
+              <td>3.8%</td>
+              <td>19.0x</td>
+              <td>42.8d</td>
+              <td>13d</td>
+              <td>44.0 gp</td>
+              <td>598 gp</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="licensing">
+        <h2>04. Verification &amp; Dwarfstar Licensing</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Running Tests</h3>
+            <p class="lead" style="margin-bottom: 10px;">Verify mechanics, tables, saves, and headless bots cleanly:</p>
+            <pre>uv run pytest
+PYTHONPATH=src python3 -m unittest tests/test_star_smuggler.py tests/test_autoplay.py</pre>
+          </div>
+          <div class="card">
+            <h3>Dwarfstar Distribution Agreement</h3>
+            <p class="lead" style="margin-bottom: 0;">
+              Copyrighted Heritage USA text and rules remain the property of <strong>Reaper Miniatures</strong> and are distributed strictly free of charge under the April 21, 2003 Dwarfstar Distribution Agreement (<code>docs/DWARFSTAR_AGREEMENT.txt</code>).
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        Heritage Tabletop Conversions &mdash; Open <code>index.html</code> via <code>npm run dev</code> for the interactive web overview, or browse <code>README.md</code> and <code>docs/</code>.
+      </div>
+    </footer>
+  </body>
+</html>

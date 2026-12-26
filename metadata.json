@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Heritage Tabletop Conversions — Barbarian Prince & Star Smuggler",
+  "description": "Project overview, interactive uv headless autoplay runner guide, strategy benchmarks, and documentation for the Python 3.11 & Arcade 3.x conversions of Barbarian Prince, Star Smuggler, and boardengine.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

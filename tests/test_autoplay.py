@@ -230,6 +230,31 @@ class TestAutoplayTactics(unittest.TestCase):
         self.assertEqual(rnd.games_played, 5)
         self.assertEqual(rnd.wins + rnd.losses, 5)
 
+    def test_cli_autoplay_and_benchmark_entrypoints(self) -> None:
+        import contextlib
+        import io
+        from unittest.mock import patch
+        from barbarian_prince.tools import cli as bp_cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            orig_init = GameSession.__init__
+
+            def patched_init(self_sess: GameSession, save_dir: Path | None = None) -> None:
+                orig_init(self_sess, save_dir=Path(tmp))
+
+            with patch.object(GameSession, "__init__", patched_init):
+                buf_watch = io.StringIO()
+                with contextlib.redirect_stdout(buf_watch):
+                    bp_cli.main_autoplay(["--seed", "1981", "--strategy", STRATEGY_OPTIMIZED])
+                self.assertIn("BARBARIAN PRINCE", buf_watch.getvalue())
+
+                buf_bench = io.StringIO()
+                with contextlib.redirect_stdout(buf_bench):
+                    bp_cli.main_benchmark(["--games", "2", "--seed", "1", "--reset-bot-stats"])
+                out = buf_bench.getvalue()
+                self.assertIn("Games: 2", out)
+
 
 if __name__ == "__main__":
     unittest.main()
+

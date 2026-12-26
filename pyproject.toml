@@ -1,7 +1,7 @@
 [project]
 name = "barbarian-prince"
 version = "0.1.0"
-description = "Python 3.11 and Arcade 3.x conversion of the 1981 Barbarian Prince solo boardgame by Heritage USA"
+description = "Python 3.11 and Arcade 3.x conversions of classic Heritage USA solo boardgames (Barbarian Prince, Star Smuggler) and boardengine"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
@@ -23,10 +23,15 @@ dev = [
 bp-game = "barbarian_prince.__main__:main"
 bp-map-editor = "barbarian_prince.tools.map_editor:main"
 bp-cli = "barbarian_prince.tools.cli:main"
+bp-autoplay = "barbarian_prince.tools.cli:main_autoplay"
+bp-benchmark = "barbarian_prince.tools.cli:main_benchmark"
 ss-game = "star_smuggler.__main__:main"
 ss-cli = "star_smuggler.tools.cli:main"
+ss-autoplay = "star_smuggler.tools.cli:main_autoplay"
+ss-autoplay-novice = "star_smuggler.tools.cli:main_autoplay_novice"
 boardengine = "boardengine.cli:main"
 boardengine-ui = "boardengine.ui.app:main"
+boardengine-autoplay = "boardengine.cli:main_autoplay"
 
 [build-system]
 requires = ["hatchling"]

@@ -32,11 +32,18 @@ def _print_bot_stats(stats: BotStats) -> None:
             print(f"  {count:3d}x  {reason}")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Play Barbarian Prince (headless CLI & Autoplay)")
     parser.add_argument("--seed", type=int, default=1981, help="RNG seed")
     parser.add_argument("--autoplay", action="store_true", help="Watch a single automated campaign")
-    parser.add_argument("--benchmark", type=int, default=0, help="Run N headless autoplay campaigns and record stats")
+    parser.add_argument(
+        "--benchmark",
+        "--games",
+        dest="benchmark",
+        type=int,
+        default=0,
+        help="Run N headless autoplay campaigns and record stats",
+    )
     parser.add_argument(
         "--strategy",
         choices=(STRATEGY_OPTIMIZED, STRATEGY_RANDOM),
@@ -45,7 +52,7 @@ def main() -> None:
     )
     parser.add_argument("--delay", type=float, default=0.0, help="Delay (seconds) between autoplay steps")
     parser.add_argument("--reset-bot-stats", action="store_true", help="Clear stored bot stats before running")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     session = GameSession()
     if args.reset_bot_stats:
@@ -139,5 +146,26 @@ def main() -> None:
     print(state.outcome_reason or "")
 
 
+def main_autoplay(argv: list[str] | None = None) -> None:
+    """Direct entrypoint for `uv run bp-autoplay` (defaults to `--autoplay` watch mode)."""
+    import sys
+
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if "--benchmark" not in raw and "--games" not in raw and "--autoplay" not in raw:
+        raw = ["--autoplay", *raw]
+    main(raw)
+
+
+def main_benchmark(argv: list[str] | None = None) -> None:
+    """Direct entrypoint for `uv run bp-benchmark` (defaults to `--benchmark 25`)."""
+    import sys
+
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if "--benchmark" not in raw and "--games" not in raw:
+        raw = ["--benchmark", "25", *raw]
+    main(raw)
+
+
 if __name__ == "__main__":
     main()
+

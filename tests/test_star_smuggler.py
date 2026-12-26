@@ -442,7 +442,25 @@ class TestStarSmugglerMechanics(unittest.TestCase):
             "move:byzantium_p1_station",
         )
 
+    def test_ss_autoplay_cli_entrypoints(self) -> None:
+        import contextlib
+        import io
+        from star_smuggler.tools import cli as ss_cli
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc1 = ss_cli.main_autoplay(["--games", "2", "--max-days", "15", "--seed", "1000"])
+            rc2 = ss_cli.main_autoplay_novice(["--games", "2", "--max-days", "15", "--seed", "1000"])
+            rc3 = ss_cli.main_autoplay(["--watch", "--max-days", "5", "--seed", "1982"])
+        self.assertEqual(rc1, 0)
+        self.assertEqual(rc2, 0)
+        self.assertEqual(rc3, 0)
+        out = buf.getvalue()
+        self.assertIn("Strategy: heuristic_v2", out)
+        self.assertIn("STAR SMUGGLER HEADLESS AUTOPLAY WATCH", out)
+
 
 if __name__ == "__main__":
     unittest.main()
+
 
