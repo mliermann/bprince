@@ -102,12 +102,46 @@ class TestStarSmugglerDataAndSector(unittest.TestCase):
         self.assertTrue(node_access_allowed(purple, "starship"))
 
     def test_map_hit_testing_all_tabs(self) -> None:
+        from star_smuggler.ui.map_renderer import _circle_intersects_rect, _rects_overlap
+
         eng = GameEngine(self.data)
-        st = eng.new_game(seed=7).state
-        for tab in ("sector", "system", "surface"):
-            hits, edges = compute_map_hits(st, self.data, tab, (10, 10, 700, 500))
-            self.assertGreater(len(hits), 0, f"tab {tab} produced no hits")
-            self.assertGreater(len(edges), 0, f"tab {tab} produced no edges")
+        rect = (12.0, 12.0, 742.0, 606.0)
+        for sid, sinfo in self.data.systems.items():
+            st = eng.new_game(seed=7).state
+            st.current_system = sid
+            st.current_node = f"{sid}_deep_space"
+            for tab in ("sector", "system"):
+                hits, edges = compute_map_hits(st, self.data, tab, rect)
+                self.assertGreater(len(hits), 0, f"{sid}/{tab} produced no hits")
+                self.assertGreater(len(edges), 0, f"{sid}/{tab} produced no edges")
+                for i, a in enumerate(hits):
+                    ba = a.label_bbox()
+                    for j, b in enumerate(hits):
+                        if i < j:
+                            self.assertFalse(_rects_overlap(ba, b.label_bbox()), f"{sid}/{tab} overlap: {a.label} vs {b.label}")
+                        self.assertFalse(_circle_intersects_rect(b.screen_x, b.screen_y, b.radius, ba), f"{sid}/{tab} circle/label overlap: {a.label} vs {b.label}")
+            for p in sinfo.planets:
+                pnodes = self.data.surface_nodes_for_planet(sid, p["idx"])
+                st.current_node = pnodes[0].id
+                hits, edges = compute_map_hits(st, self.data, "surface", rect)
+                self.assertEqual(len(hits), len(pnodes))
+                self.assertGreater(len(edges), 0)
+                for i, a in enumerate(hits):
+                    ba = a.label_bbox()
+                    for j, b in enumerate(hits):
+                        if i < j:
+                            self.assertFalse(_rects_overlap(ba, b.label_bbox()), f"{sid}/p{p['idx']} overlap: {a.label} vs {b.label}")
+                        self.assertFalse(_circle_intersects_rect(b.screen_x, b.screen_y, b.radius, ba), f"{sid}/p{p['idx']} circle/label overlap: {a.label} vs {b.label}")
+            if sinfo.has_asteroids:
+                anodes = self.data.asteroid_nodes_for_system(sid)
+                st.current_node = anodes[0].id
+                hits, _edges = compute_map_hits(st, self.data, "surface", rect)
+                self.assertEqual(len(hits), len(anodes))
+                for i, a in enumerate(hits):
+                    ba = a.label_bbox()
+                    for j, b in enumerate(hits):
+                        if i < j:
+                            self.assertFalse(_rects_overlap(ba, b.label_bbox()), f"{sid}/ast overlap: {a.label} vs {b.label}")
 
 
 class TestStarSmugglerMechanics(unittest.TestCase):
