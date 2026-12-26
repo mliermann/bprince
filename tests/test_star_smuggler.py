@@ -362,6 +362,87 @@ class TestStarSmugglerMechanics(unittest.TestCase):
                 self.assertTrue(len(pr.options) > 0)
             self.assertGreaterEqual(st.day, 1)
 
+    def test_heuristic_v2_gambling_limits_exploration_and_refuel_guards(self) -> None:
+        from star_smuggler.engine.state import Prompt, PromptOption
+
+        # 1. Gambling cap & cooldown skips repeated ev_wager prompts unless in loan default
+        st = self.engine.new_game(seed=77).state
+        st.day = 10
+        st.money_on_hand = 2000
+        st.add_log("Won the wager! +300 S.", category="event", ref_id="r334")
+        wager_prompt = Prompt(
+            kind="choice",
+            title="r334: Syndicate Dice",
+            body="Roll again?",
+            options=[
+                PromptOption(id="ev_wager:r334:300", label="Bet 300 S"),
+                PromptOption(id="ev_skip:r334", label="Decline"),
+            ],
+        )
+        # Recent wager within 3 days -> must decline
+        self.assertEqual(choose_bot_action(st, wager_prompt, self.data, strategy=STRATEGY_OPTIMIZED), "ev_skip:r334")
+        # Loss cooldown (4 days) -> must also decline
+        st.log.clear()
+        st.day = 12
+        st.add_log("Lost the wager (-300 S).", category="event", ref_id="r334")
+        st.day = 14
+        self.assertEqual(choose_bot_action(st, wager_prompt, self.data, strategy=STRATEGY_OPTIMIZED), "ev_skip:r334")
+        # Career cap of 8 wagers -> decline even weeks later
+        st.log.clear()
+        st.day = 1
+        for d in range(1, 9):
+            st.day = d
+            st.add_log("Won the wager! +300 S.", category="event", ref_id="r334")
+        st.day = 40
+        self.assertEqual(choose_bot_action(st, wager_prompt, self.data, strategy=STRATEGY_OPTIMIZED), "ev_skip:r334")
+
+        # 2. Unvisited novelty & anti-backtrack steers away from previous/repeated Casino loop nodes
+        st_exp = self.engine.new_game(seed=91).state
+        st_exp.current_system = "byzantium"
+        st_exp.current_node = "byzantium_p1L_slum_s"
+        st_exp.ship_location = "byzantium_p1L_slum_s"
+        st_exp.ship.hypercharges = 5
+        st_exp.day = 5
+        g_name = self.data.node_meta("byzantium_p1L_gambling").name
+        s_name = self.data.node_meta("byzantium_p1L_slum_s").name
+        st_exp.add_log(f"Traveled to {g_name} (1h by starship).", category="travel", ref_id="r212g")
+        st_exp.add_log(f"Traveled to {s_name} (1h by starship).", category="travel", ref_id="r212g")
+        move_prompt = Prompt(
+            kind="node_select",
+            title="Select Destination",
+            body="Choose next node",
+            options=[
+                PromptOption(id="move:byzantium_p1L_gambling", label="Gambling", metadata={"node_id": "byzantium_p1L_gambling", "hours": 1}),
+                PromptOption(id="move:byzantium_p1L_city", label="City", metadata={"node_id": "byzantium_p1L_city", "hours": 1}),
+            ],
+        )
+        self.assertEqual(
+            choose_bot_action(st_exp, move_prompt, self.data, strategy=STRATEGY_OPTIMIZED, rng=random.Random(3)),
+            "move:byzantium_p1L_city",
+        )
+
+        # 3. On systems without a Spaceport (e.g., Byzantium), Space Station is chosen for HC refueling
+        st_byz = self.engine.new_game(seed=92).state
+        st_byz.current_system = "byzantium"
+        st_byz.current_node = "byzantium_p1_orbit"
+        st_byz.ship_location = "byzantium_p1_orbit"
+        st_byz.ship.hypercharges = 1
+        st_byz.money_on_hand = 2000
+        byz_move = Prompt(
+            kind="node_select",
+            title="Select Destination",
+            body="Byzantium Orbit",
+            options=[
+                PromptOption(id="move:byzantium_p1_station", label="Space Station", metadata={"node_id": "byzantium_p1_station", "hours": 1}),
+                PromptOption(id="move:byzantium_p1L_slum_n", label="Slums North", metadata={"node_id": "byzantium_p1L_slum_n", "hours": 1}),
+            ],
+        )
+        self.assertEqual(
+            choose_bot_action(st_byz, byz_move, self.data, strategy=STRATEGY_OPTIMIZED, rng=random.Random(5)),
+            "move:byzantium_p1_station",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
+

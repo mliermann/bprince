@@ -16,8 +16,8 @@ STRATEGY_V1 = "heuristic_v1"
 STRATEGY_RANDOM = "random_baseline"
 
 _SUPPLY_ITEMS = frozenset({"hc", "fu", "lsu", "ru", "utility_suit", "sidearm", "heavy_weapon", "stasis_unit", "medical_kit", "forged_papers"})
-_SMUGGLER_HOTSPOTS_RICH = frozenset({"Gambling", "Palace", "City", "Space Station", "Slums"})
-_SMUGGLER_HOTSPOTS_SUPPLY = frozenset({"Rural", "Slums", "Gambling", "Ruins", "Industrial", "City", "Space Station"})
+_SMUGGLER_HOTSPOTS_RICH = frozenset({"Palace", "City", "Slums", "Ruins", "Scientific"})
+_SMUGGLER_HOTSPOTS_SUPPLY = frozenset({"Rural", "Slums", "Ruins", "Industrial", "City", "Colony", "Scientific", "Mining"})
 
 
 @dataclass
@@ -101,7 +101,72 @@ def _system_has_buyer(sys_id: str, buyer_terrains: set[str], data: GameData) -> 
     return False
 
 
-def _wants_to_jump(state: GameState, data: GameData) -> bool:
+def _exploration_profile(state: GameState, data: GameData) -> dict[str, Any]:
+    """Summarize node visits, recent backtracks, visited systems, and wager cadence from state.log."""
+    node_visits: dict[str, int] = {}
+    recent_visits: dict[str, int] = {}
+    recent_travel_seq: list[str] = []
+    visited_sys_names: set[str] = {data.system_meta("regari").name}
+    last_jump_day = 1
+    career_wagers = 0
+    recent_wagers_3d = 0
+    last_wager_lost_day = -100
+
+    for entry in state.log:
+        if entry.category == "travel" and entry.message.startswith("Traveled to "):
+            # Format: "Traveled to {dst.name} ({hrs}h by {mode})."
+            idx = entry.message.rfind(" (")
+            if idx > 12:
+                name = entry.message[12:idx]
+                node_visits[name] = node_visits.get(name, 0) + 1
+                if state.day - entry.day <= 5:
+                    recent_visits[name] = recent_visits.get(name, 0) + 1
+                recent_travel_seq.append(name)
+        elif entry.category == "hyperjump" and " to " in entry.message:
+            sys_part = entry.message.rsplit(" to ", 1)[1].rstrip("!")
+            visited_sys_names.add(sys_part)
+            last_jump_day = max(last_jump_day, entry.day)
+        elif "the wager" in entry.message:
+            career_wagers += 1
+            if state.day - entry.day <= 3:
+                recent_wagers_3d += 1
+            if "Lost the wager" in entry.message:
+                last_wager_lost_day = max(last_wager_lost_day, entry.day)
+
+    visited_sys_ids = {sid for sid, sm in data.systems.items() if sm.name in visited_sys_names}
+    visited_sys_ids.add(state.current_system)
+    prev_node_name = recent_travel_seq[-2] if len(recent_travel_seq) >= 2 else None
+    recent_window_names = set(recent_travel_seq[-4:])
+    return {
+        "node_visits": node_visits,
+        "recent_visits": recent_visits,
+        "prev_node_name": prev_node_name,
+        "recent_window_names": recent_window_names,
+        "visited_systems": visited_sys_ids,
+        "days_in_system": max(0, state.day - last_jump_day),
+        "career_wagers": career_wagers,
+        "recent_wagers_3d": recent_wagers_3d,
+        "last_wager_lost_day": last_wager_lost_day,
+    }
+
+
+def _ship_distances(state: GameState, data: GameData) -> dict[str, int]:
+    """Return unweighted shortest-path hop counts to state.ship_location within current system."""
+    dist: dict[str, int] = {state.ship_location: 0}
+    q = [state.ship_location]
+    head = 0
+    while head < len(q):
+        cur = q[head]
+        head += 1
+        d = dist[cur] + 1
+        for edge in data.adjacency.get(cur, ()):
+            if edge.dst not in dist and data.node_meta(edge.dst).sys_id == state.current_system:
+                dist[edge.dst] = d
+                q.append(edge.dst)
+    return dist
+
+
+def _wants_to_jump(state: GameState, data: GameData, days_in_system: int = 0) -> bool:
     if state.ship.drive_broken or state.ship.hypercharges < 1:
         return False
     wealth = data.system_meta(state.current_system).wealth
@@ -109,16 +174,23 @@ def _wants_to_jump(state: GameState, data: GameData) -> bool:
     buyers = _matching_buyer_terrains(state, data)
     can_sell_here = _system_has_buyer(state.current_system, buyers, data)
     node = data.node_meta(state.current_node)
+    min_hc = 3 if (state.money_on_hand >= 600 and days_in_system < 12 and node.terrain != "Deep Space") else 2
 
     if state.is_wanted_here:
         return True
-    if cargo_cnt >= 1 and not can_sell_here:
-        return True
+    if state.ship.hypercharges < 2:
+        return False  # Never jump into a blind dead-end with only 1 HC unless wanted!
     if node.terrain == "Deep Space" and state.ship.hypercharges >= 2:
         return True
-    if cargo_cnt == 0 and wealth >= 50 and state.ship.hypercharges >= 2:
+    if state.ship.hypercharges < min_hc:
+        return False
+    if cargo_cnt >= 1 and not can_sell_here:
         return True
-    if wealth < 50 and (cargo_cnt >= 2 or cargo_val >= 800) and state.ship.hypercharges >= 2:
+    if cargo_cnt == 0 and wealth >= 50:
+        return True
+    if wealth < 50 and (cargo_cnt >= 2 or cargo_val >= 800):
+        return True
+    if days_in_system >= 10:
         return True
     if wealth <= 15 and state.ship.hypercharges >= 3 and state.day >= 4 and (cargo_cnt >= 1 or state.money_on_hand >= 900):
         return True
@@ -235,16 +307,37 @@ def _choose_v2(
     data: GameData,
     rng: random.Random,
 ) -> str:
-    """'Daring Smuggler' v2 policy: balances thrilling multi-system narrative risk with loan payoff victory."""
+    """'Daring Smuggler' v2 policy: explores sectors/locations, limits gambling loops, and chases smuggling wins."""
     enabled = [o for o in prompt.options if o.enabled]
     ids = {o.id for o in enabled}
     wealth = data.system_meta(state.current_system).wealth
     cargo_cnt, cargo_val, exposed_illegal = _cargo_profile(state, data)
     buyer_terrains = _matching_buyer_terrains(state, data)
-    wants_jump = _wants_to_jump(state, data)
-    need_hc = state.ship.hypercharges <= 2
+    exp = _exploration_profile(state, data)
+    wants_jump = _wants_to_jump(state, data, days_in_system=exp["days_in_system"])
+    on_ship = state.current_node == state.ship_location
+    need_hc = state.ship.hypercharges <= 2 and not wants_jump
     need_ru = (bool(state.ship.broken_systems) or state.ship.hull_hits > 0) and state.ship.total_cargo_items("ru") == 0
+    has_spaceport = any(n.sys_id == state.current_system and n.terrain == "Spaceport" for n in data.nodes.values())
     node = data.node_meta(state.current_node)
+    ship_dists = _ship_distances(state, data) if not on_ship else {}
+    cur_ship_dist = ship_dists.get(state.current_node, 99)
+    must_reclaim_ship = (not on_ship) and not (state.ship.drive_broken and need_ru) and (
+        wants_jump
+        or node.level == "system"
+        or state.is_wanted_here
+        or state.hours_left <= 3
+        or cur_ship_dist >= 3
+        or exp["days_in_system"] >= 8
+    )
+    gambling_cooldown = (
+        not state.loan_in_default
+        and (
+            exp["career_wagers"] >= 8
+            or exp["recent_wagers_3d"] > 0
+            or (state.day - exp["last_wager_lost_day"]) < 4
+        )
+    )
     today_activity = sum(
         1 for e in state.log if e.day == state.day and e.category in ("contact", "trade", "combat", "event")
     )
@@ -254,6 +347,8 @@ def _choose_v2(
         if prompt.title.startswith("Select Hyperjump"):
             jump_opts = [o for o in enabled if o.id.startswith("jump:")]
             if jump_opts:
+                visited_sys = exp["visited_systems"]
+
                 def score_jump(opt: Any) -> float:
                     sid = str(opt.metadata.get("sys_id", ""))
                     cost = int(opt.metadata.get("cost", 5))
@@ -262,63 +357,102 @@ def _choose_v2(
                     tt = data.system_meta(sid).tech if sid in data.systems else 0
                     sc = 0.0
                     if cargo_cnt >= 1:
-                        sc += tw * 2.5 - cost * 11.0
+                        sc += tw * 2.3 - cost * 11.0
                         if _system_has_buyer(sid, buyer_terrains, data):
-                            sc += 85.0
+                            sc += 80.0
                     elif wealth >= 50:
                         sc += (65.0 - tw) * 1.4 + tt * 0.45 - (hops * 16.0)
                     else:
                         sc += tw * 1.2 + tt * 0.4 - (hops * 15.0)
+                    if sid not in visited_sys:
+                        sc += 65.0  # Strongly reward charting unexplored star systems!
                     if sid in state.wanted_systems:
-                        sc -= 150.0
-                    if cost == state.ship.hypercharges and not state.is_wanted_here and cargo_val < 1_800:
-                        sc -= 55.0
+                        sc -= 160.0
+                    if state.bank_accounts.get(sid, 0) >= 1_500 and (state.total_wealth >= state.loan_principal or state.money_on_hand < 1_000):
+                        sc += 95.0
+                    if cost >= state.ship.hypercharges and not state.is_wanted_here:
+                        sc -= 220.0  # Always preserve >= 1 HC reserve unless fleeing!
                     return sc + rng.uniform(-7.0, 7.0)
                 return max(jump_opts, key=score_jump).id
             return "action:cancel_menu"
 
         move_opts = [o for o in enabled if o.id.startswith("move:")]
         if move_opts:
+            node_visits: dict[str, int] = exp["node_visits"]
+            recent_visits: dict[str, int] = exp["recent_visits"]
+            prev_node_name: str | None = exp["prev_node_name"]
+            recent_window_names: set[str] = exp["recent_window_names"]
+
             def score_move(opt: Any) -> float:
                 nid = str(opt.metadata.get("node_id", ""))
                 hrs = int(opt.metadata.get("hours", 1))
                 dst = data.node_meta(nid)
                 sc = 0.0
+                if not on_ship:
+                    dst_ship_dist = ship_dists.get(nid, 99)
+                    if nid == state.ship_location:
+                        sc += 185.0 if must_reclaim_ship else 42.0
+                    elif dst_ship_dist < cur_ship_dist:
+                        sc += 135.0 if must_reclaim_ship else 25.0
+                    elif dst.terrain in ("Orbit", "Deep Space"):
+                        sc -= 140.0  # Never shuttle away into orbit without the starship!
                 if state.duke.wounds >= 3 and dst.medical and state.money_on_hand >= 40:
-                    sc += 80.0
+                    sc += 85.0
                 if need_ru and dst.terrain in ("Spaceport", "Industrial", "Mining", "Space Station"):
-                    sc += 95.0 if dst.level == "surface" else 55.0
-                if need_hc and not state.is_wanted_here and dst.terrain in ("Spaceport", "Space Station") and state.money_on_hand >= 500:
-                    sc += 78.0 if dst.terrain == "Spaceport" else 42.0
-                if wants_jump and not state.ship.drive_broken:
+                    sc += 130.0 if dst.level == "surface" else (140.0 if not has_spaceport else 85.0)
+                if need_hc and not state.is_wanted_here and state.money_on_hand >= 500:
+                    if dst.terrain == "Spaceport":
+                        sc += 160.0
+                    elif dst.terrain == "Space Station":
+                        sc += 185.0 if not has_spaceport else 42.0
+                    elif not has_spaceport and node.level == "surface" and dst.terrain == "Orbit" and on_ship:
+                        sc += 95.0
+                if wants_jump and on_ship and not state.ship.drive_broken:
                     if node.level == "surface" and dst.terrain in ("Orbit", "Space Station"):
-                        sc += 95.0 if dst.terrain == "Orbit" else 35.0
+                        sc += 105.0 if dst.terrain == "Orbit" else 35.0
                     elif node.level == "system" and dst.terrain == "Deep Space" and hrs <= state.hours_left:
-                        sc += 115.0
+                        sc += 135.0
                     elif node.level == "system" and dst.terrain == "Orbit":
-                        sc += 40.0
-                else:
+                        sc += 50.0
+                elif not must_reclaim_ship:
                     if node.level == "system" and dst.level == "surface":
-                        sc += 85.0
-                    if dst.level == "system" and dst.terrain == "Space Station":
-                        sc -= 35.0  # Space station contacts risk space-combat hull damage
+                        sc += 90.0
+                    if dst.level == "system" and dst.terrain == "Space Station" and not (need_hc and not has_spaceport):
+                        sc -= 35.0
                     if dst.terrain in buyer_terrains:
-                        sc += 58.0
+                        sc += 48.0
                     hotspots = _SMUGGLER_HOTSPOTS_RICH if wealth >= 50 else _SMUGGLER_HOTSPOTS_SUPPLY
                     if dst.terrain in hotspots:
-                        sc += 28.0
-                    if dst.terrain in ("Gambling", "Slums", "Palace", "Ruins"):
-                        sc += 16.0
+                        sc += 18.0
+                    if dst.terrain in ("Ruins", "Palace", "Scientific", "City"):
+                        sc += 10.0
+                    if dst.terrain == "Gambling":
+                        sc -= 45.0 if gambling_cooldown else 4.0
                     if dst.banking and state.total_bank > 0 and state.total_wealth >= state.loan_principal and state.current_bank_balance > 0:
                         sc += 120.0
                     elif dst.banking and state.money_on_hand >= 4_500 and state.total_bank < 5_000 and state.papers_type == "real":
                         sc += 18.0
                     if (exposed_illegal > 0 or state.is_wanted_here) and dst.terrain in ("Military", "Prison"):
                         sc -= 45.0
+
+                    # Strong novelty & anti-looping terms: sweep the full map instead of 2-node loops!
+                    visits = node_visits.get(dst.name, 0)
+                    rec_v = recent_visits.get(dst.name, 0)
+                    if visits == 0 and dst.terrain not in ("Prison", "Orbit", "Deep Space", "Asteroids"):
+                        sc += 65.0
+                    else:
+                        sc -= (rec_v * 20.0) + (min(8, visits) * 6.0)
+                    if dst.terrain == "Asteroids":
+                        sc -= 25.0
+                    if dst.name == prev_node_name:
+                        sc -= 80.0
+                    elif dst.name in recent_window_names:
+                        sc -= 26.0
+
                 tapped = state.consecutive_contact_days.get(nid, 0)
-                sc -= tapped * 16.0
+                sc -= tapped * 12.0
                 if nid == state.current_node:
-                    sc -= 60.0
+                    sc -= 70.0
                 return sc + rng.uniform(-5.0, 5.0)
             return max(move_opts, key=score_move).id
         return "action:cancel_menu"
@@ -408,8 +542,20 @@ def _choose_v2(
         wager = next((o.id for o in enabled if o.id.startswith("ev_wager:")), None)
         if wager:
             bet = int(wager.split(":")[2])
-            if state.money_on_hand >= bet + 200 or state.loan_in_default:
+            gamble_ok = (
+                state.loan_in_default
+                or (
+                    exp["career_wagers"] < 8
+                    and exp["recent_wagers_3d"] == 0
+                    and (state.day - exp["last_wager_lost_day"]) >= 4
+                    and state.money_on_hand >= (bet * 2) + 500
+                )
+            )
+            if gamble_ok:
                 return wager
+            skip = next((o.id for o in enabled if o.id.startswith("ev_skip:")), None)
+            if skip:
+                return skip
 
         hire = next((o.id for o in enabled if o.id.startswith("ev_hire:")), None)
         if hire and len(state.crew) < 4 and state.money_on_hand >= 700:
@@ -442,8 +588,20 @@ def _choose_v2(
     if "action:medical" in ids and state.duke.wounds >= 2 and state.money_on_hand >= 35:
         return "action:medical"
 
+    if (
+        "action:recover_cache" in ids
+        and state.money_on_hand < 4_500
+        and any(c.node_id == state.current_node and c.day_placed < state.day for c in state.caches)
+    ):
+        return "action:recover_cache"
+
     if "action:withdraw_all" in ids and state.papers_type == "real":
-        if (state.money_on_hand + state.current_bank_balance >= state.loan_principal) or state.money_on_hand < 700:
+        if (
+            (state.money_on_hand + state.current_bank_balance >= state.loan_principal)
+            or state.money_on_hand < 1_000
+            or (state.total_wealth >= state.loan_principal and state.current_bank_balance > 0)
+            or state.loan_in_default
+        ):
             return "action:withdraw_all"
 
     pay_opt = next((o.id for o in enabled if o.id.startswith("action:pay_loan:")), None)
@@ -451,46 +609,91 @@ def _choose_v2(
         pay_amt = int(pay_opt.split(":")[2])
         if pay_amt >= state.loan_principal:
             return pay_opt
-        if state.money_on_hand >= 6_000 and (state.total_bank >= 2_000 or cargo_cnt >= 2):
+        if state.money_on_hand >= 6_500 and state.current_bank_balance >= 1_500 and state.total_wealth < state.loan_principal:
             return pay_opt
 
+    deposited_today = any(e.day == state.day and e.category == "bank" for e in state.log[-10:])
     if (
         "action:deposit_half" in ids
-        and state.money_on_hand >= 4_500
-        and state.total_bank < 5_000
+        and not state.loan_in_default
+        and not deposited_today
+        and state.money_on_hand >= 5_500
+        and state.total_bank < 4_500
         and state.total_wealth < state.loan_principal
         and state.papers_type == "real"
     ):
         return "action:deposit_half"
 
-    if (state.ship.drive_broken or state.ship.hull_hits >= 2 or len(state.ship.broken_systems) >= 2) and state.ship.total_cargo_items("ru") > 0 and "action:rrr" in ids:
+    cache_factor = int(data.tables.get("r242_cache_base", {}).get(node.terrain, 5))
+    if (
+        "action:cache_500" in ids
+        and node.level == "surface"
+        and cache_factor <= 2
+        and len(state.caches) == 0
+        and state.money_on_hand >= 5_500
+        and state.total_wealth < state.loan_principal
+        and state.day <= 70
+    ):
+        return "action:cache_500"
+
+    if (state.ship.drive_broken or state.ship.hull_hits >= 1 or bool(state.ship.broken_systems)) and state.ship.total_cargo_items("ru") > 0 and "action:rrr" in ids:
         return "action:rrr"
     if state.duke.wounds >= 6 and "action:rrr" in ids:
         return "action:rrr"
 
     # Execute Hyperjump when at Deep Space (risk 0) or desperate hot-jump from Orbit/Station
-    if node.level == "system" and "action:menu_jump" in ids and wants_jump:
+    if on_ship and node.level == "system" and "action:menu_jump" in ids and wants_jump:
         hot_jump_ok = (
             node.terrain in ("Orbit", "Space Station")
             and state.ship.hull_hits == 0
             and (
                 state.is_wanted_here
-                or (state.loan_in_default and state.loan_default_days_left <= 8)
-                or (state.hours_left < 4 and cargo_val >= 3_000 and rng.random() < 0.25)
+                or (state.loan_in_default and state.loan_default_days_left <= 6)
             )
         )
         if node.terrain == "Deep Space" or hot_jump_ok:
             return "action:menu_jump"
 
-    # Navigate urgently toward jump point, repairs, medical, HC, buyer hubs, or fresh districts
+    # If in Orbit on ship wanting a clean Deep Space departure with < 4h left today, rest until morning
+    if wants_jump and on_ship and node.terrain == "Orbit" and state.hours_left < 4 and not state.is_wanted_here:
+        return "action:rrr"
+
+    # Contact immediately at refueling/repair/buyer hubs or un-contacted districts before fleeing
+    hc_hub_ok = node.terrain in ("Spaceport", "Space Station") if has_spaceport else node.terrain == "Space Station"
+    ru_hub_ok = node.terrain in ("Spaceport", "Industrial", "Mining", "Space Station")
+    urgent_medical = state.duke.wounds >= 4 and not node.medical and state.money_on_hand >= 60
+    must_leave_for_ship = (not on_ship) and (node.level == "system" or wants_jump or state.hours_left <= 3)
+    can_contact_now = (
+        "action:contact" in ids
+        and state.hours_left >= 2
+        and not urgent_medical
+        and not must_leave_for_ship
+        and (
+            (need_hc and hc_hub_ok and state.money_on_hand >= 500)
+            or (need_ru and ru_hub_ok and state.money_on_hand >= 200)
+            or (cargo_cnt >= 1 and node.terrain in buyer_terrains)
+            or (
+                not (wants_jump and on_ship)
+                and not (need_hc and not hc_hub_ok and state.money_on_hand >= 500 and not state.is_wanted_here)
+                and not (need_ru and not ru_hub_ok and state.money_on_hand >= 200)
+                and node.terrain not in ("Orbit", "Deep Space", "Asteroids")
+                and not (node.terrain == "Gambling" and gambling_cooldown)
+            )
+        )
+    )
+    if can_contact_now:
+        return "action:contact"
+
+    # Navigate urgently toward parked ship, jump point, repairs, medical, HC, buyer hubs, or fresh districts
     should_move = (
-        (wants_jump and (node.level == "system" or state.hours_left >= 5))
-        or (node.level == "system")
-        or (need_ru and node.terrain not in ("Spaceport", "Industrial", "Mining", "Space Station"))
-        or (state.duke.wounds >= 4 and not node.medical and state.money_on_hand >= 60)
-        or (need_hc and not state.is_wanted_here and node.terrain not in ("Spaceport", "Space Station") and state.money_on_hand >= 500)
+        must_reclaim_ship
+        or (wants_jump and on_ship and (node.level == "system" or state.hours_left >= 5))
+        or (node.level == "system" and not (need_hc and node.terrain == "Space Station"))
+        or (need_ru and not ru_hub_ok)
+        or urgent_medical
+        or (need_hc and not state.is_wanted_here and not hc_hub_ok and state.money_on_hand >= 500)
         or (bool(buyer_terrains) and wealth >= 40 and node.terrain not in buyer_terrains and today_activity >= 1)
-        or (node.terrain in ("Spaceport", "Rough", "Craters", "Asteroids", "Orbit") and today_activity >= 1)
+        or (node.terrain in ("Rough", "Craters", "Asteroids", "Orbit", "Gambling") and today_activity >= 1)
         or (today_activity >= 2)
     )
     if "action:menu_move" in ids and should_move and state.hours_left >= 2:

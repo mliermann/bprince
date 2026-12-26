@@ -13,8 +13,8 @@
 
 A purely timid or static bot produces flat, repetitive logs and still loses to weekly interest default or random street ambushes. **`heuristic_v2` ("Daring Smuggler")** is designed around two twin objectives:
 
-1. **Exciting, Varied Story Beats:** Tour multiple star systems (`sys >= 3.7`), accept casino/syndicate wagers (`ev_wager`), build up a multi-role crew (`ev_hire`), take close-quarters `combat:brawl` risks, smuggle high-margin contraband (using both concealed secret bays and calculated exposed main-hold runs), bribe or shoot past inspections (`ev_bribe` / `ev_fight`), and pull emergency `Orbit`/`Space Station` hot-jumps when pursued.
-2. **Real Winning Economics:** Match held goods to destination terrain demand (`trade_goods_by_area`), pair low-wealth supply sourcing (`wealth < 50`) with high-wealth buyer liquidation (`wealth >= 45`), maintain critical ship reserves (`HC`, `RU`, `LSU`), preserve a safe banking interest cushion before paying down principal, and finish off the mortgage cleanly.
+1. **Exciting, Broadly Explored Story Beats:** Tour across `6–7` star systems and `41–44` unique surface/orbital locations per campaign (`uSys=6.50`, `uNode=41.7` Standard), accept selective high-stakes syndicate/casino wagers (`ev_wager`, capped to avoid grinding loops), build up a multi-role crew (`ev_hire`), take close-quarters `combat:brawl` risks, smuggle high-margin contraband (using both concealed secret bays and calculated exposed main-hold runs), bribe or shoot past inspections (`ev_bribe` / `ev_fight`), stash emergency surface caches (`action:cache_500`), and execute tactical hyperjumps across the Pavonis Sector.
+2. **Real Winning Economics:** Match held goods to destination terrain demand (`trade_goods_by_area`), pair low-wealth supply sourcing (`wealth < 50`) with high-wealth buyer liquidation (`wealth >= 45`), maintain critical ship reserves (`HC`, `RU`, `LSU`), repair hull hits before hyperjumping (`r212c`), consolidate bank funds cleanly, and pay off the ship mortgage.
 
 ---
 
@@ -24,7 +24,7 @@ Running `heuristic_v1` across 20 identical headless seeds (`1000..1019`, 100-day
 
 1. **Regari Spaceport Stagnation Trap (`0.00` Jumps / `1.00` Systems):** `heuristic_v1` prioritized `action:contact` ahead of local travel whenever `hours_left >= 2`, keeping Duke planted on the starting `regari_p1R_spaceport` (`Wealth = 0`) fighting `e002` Repossession Teams (`167x`) and `e185` Holdup Men (`163x`) for dozens of days without ever launching into orbit.
 2. **Micro-Margin & Blind Trading:** `v1` bought only at `<= 0.85x` base price regardless of system wealth, sold too conservatively (`>= 1.0x`), ignored item-to-terrain demand compatibility, and never carried `RU` (Repair Units) or `LSU` (Life Support) contingency stock.
-3. **Zero Dramatic Risks:** `v1` never placed wagers (`0` wagers), never started hand-to-hand brawls (`0` brawls), never tested customs with exposed contraband or bluff bribes (`0` bribes, `0` initiated shootouts), and saw only **21–28 unique events** per 20-game batch.
+3. **Zero Dramatic Risks:** `v1` never placed wagers (`0` wagers), never started hand-to-hand brawls (`0` brawls), never tested customs with exposed contraband or bluff bribes (`0` bribes, `0` initiated shootouts), and saw only **25–32 unique events** per 20-game batch.
 4. **Brittle Self-Correction Loops:** Missing cash guards (e.g., triggering `action:medical` with `< 35 S` cash) and idle supply handling caused tactical stalls rather than coherent multi-system voyages.
 5. **Zero Wins Even in Novice Mode:** Across all 20 Standard runs and 20 Novice runs (`25,000 S` loan), `heuristic_v1` recorded **0 / 20 victories**.
 
@@ -32,72 +32,65 @@ Running `heuristic_v1` across 20 identical headless seeds (`1000..1019`, 100-day
 
 ## 3. `heuristic_v2` Decision Architecture
 
-### 3.1 Multi-System Smuggling & Buyer-Terrain Routing (`_matching_buyer_terrains`, `_wants_to_jump`)
-- **Item-to-District Demand Matching:** `make_trade_offer` draws goods from `trade_goods_by_area[terrain]`. `heuristic_v2` computes the exact terrain types that buy Duke's current cargo and prefers hyperjump targets (`Imperia`, `New Karma`, `Nipna`, `Byzantium`, `Uruskop`) that actually contain a matching buyer terrain (`+85` score bonus).
+### 3.1 Multi-System Smuggling, Exploration & Buyer Routing (`_exploration_profile`, `_matching_buyer_terrains`, `_wants_to_jump`)
+- **Item-to-District Demand Matching:** `make_trade_offer` draws goods from `trade_goods_by_area[terrain]`. `heuristic_v2` computes the exact terrain types that buy Duke's current cargo and prefers hyperjump targets (`Imperia`, `New Karma`, `Nipna`, `Byzantium`, `Uruskop`) that actually contain a matching buyer terrain (`+80` score bonus).
+- **Sector-Wide Exploration & Dwell Limits:** `_exploration_profile` parses `state.log` for visited systems and calculates `days_in_system` since the last hyperjump. Unvisited systems receive a `+65` jump bonus, and remaining in a system past `10` days triggers a planned rotation to keep campaigns moving across the sector.
+- **Last-HC Reserve Guard & Safe Departure:** Normal `_wants_to_jump` requires `>= 3 HC` when affordable refueling is accessible (preserving a `>= 1 HC` arrival reserve via `-220` jump penalty on `cost >= hypercharges`) so jumps don't maroon Duke with `0 HC`, while keeping `1 HC` escape hops enabled when wanted.
 - **Two-Stage Trade Loop:**
-  - **Frontier Sourcing (`wealth < 50`):** Buy contraband into concealed bays (up to `max_secret_cu = 6`, buying up to `1.15x` base) and legal cargo (`<= 1.05x`), keeping `>= 300–500 S` operating cash. Once holding `>= 2` cargo units or `>= 800 S` cargo value with `>= 2 HC`, launch for a high-wealth buyer market.
+  - **Frontier Sourcing (`wealth < 50`):** Buy contraband into concealed bays (up to `max_secret_cu = 6`, buying up to `1.15x` base) and legal cargo (`<= 1.05x`), keeping `>= 300–500 S` operating cash.
   - **Exposed Contraband Thrills:** Once secret bays have cargo or Duke has `>= 2` crewmates, `heuristic_v2` will load up to 2 bargain illicit units (`<= 0.92x` base) in the exposed main hold—deliberately raising customs stakes so `ev_bribe` and `ev_fight` come into play.
-  - **Rich-World Liquidation (`wealth >= 50`):** Route directly off orbit onto matching buyer hubs (`Palace`, `Gambling`, `City`, `Slums`, `Colony`, `Rural`) and sell all stacks whenever `sell_price >= base * 0.90` (or anywhere at `>= 1.15x` base). Once empty-handed with `>= 2 HC`, jump back to low-wealth systems to reload.
-  - **Anti-Stall Spice Liquidation:** Starting `spices` only buy/sell on `Colony` and `Rural` terrains; selling them cleanly prevents 1 crate of spices from stranding the ship on systems without colonies.
+  - **Rich-World Liquidation (`wealth >= 50`):** Route onto matching buyer hubs (`Palace`, `Gambling`, `City`, `Slums`, `Colony`, `Rural`) and sell all stacks whenever `sell_price >= base * 0.90` (or `spices >= 0.85x` / anywhere `>= 1.15x`).
 
-### 3.2 Anti-Camping Local Navigation & Space Station Safety
-- **Daily Activity Budget:** After `1–2` events/contacts at a node (`today_activity`), or immediately when a node has no buyer/supply role (such as `Spaceport` without needing fuel, `Rough`, `Craters`, `Asteroids`), `_choose_v2` moves to a fresh district (`Gambling`, `Slums`, `Palace`, `Ruins`, `City`), heavily penalizing `nid == state.current_node` (`-60`) and already-tapped nodes (`-16 * consecutive_contact_days`).
-- **Surface Spaceports over Orbital Space Stations:** Because `events.py` treats combat on `level == "system"` nodes (including `Space Station`) as **starship combat** (`hull_hits += 1` plus critical drive/hull-breach hits), `heuristic_v2` prefers surface `Spaceport` nodes (`level == "surface"`) for `HC`/`RU` resupply and descends promptly off `Orbit`/`Space Station` unless jumping out.
+### 3.2 Anti-Looping Navigation, Parked-Ship Reclaiming & No-Spaceport Refueling
+- **District Sweep & Anti-Backtrack Scoring:** Unvisited habitable surface hubs (`City`, `Palace`, `Slums`, `Ruins`, `Rural`, `Industrial`, `Scientific`, `Colony`, `Mining`) earn a `+65` exploration bonus, while immediate backtracks to `prev_node_name` (`-80`), 4-move window repeats (`-26`), recent 5-day repeats (`-20 * recent`), cumulative visits (`-6 * visits`), and tapped `consecutive_contact_days` (`-12/day`) prevent 2-node oscillation (`Gambling <-> Slums` etc.). Empty `Asteroids` nodes are penalized (`-25`) so novelty bonuses never sweep vacant space rocks.
+- **Parked-Ship Homing (`_ship_distances`):** Visiting `yellow`/`red` access districts parks `Antelope` at the prior white/purple surface tile. When preparing to hyperjump, ending the day, or stranded in `Orbit`/`Station` without the ship, `_choose_v2` blocks aimless `Orbit` shuttling (`-140`) and routes via shortest BFS hop path back to `ship_location` (`+185` / `+135`).
+- **Surface Spaceports with Space Station Fallback:** On standard worlds with a `Spaceport`, surface `Spaceport` refueling (`+160`) is strongly preferred over orbital `Space Station` (`-35` non-jump penalty) to minimize space-combat hull damage. On frontier systems lacking a `Spaceport` (such as `Byzantium` and `Palatek`), `need_hc` dynamically promotes `Space Station` (`+185`) so Duke refuels cleanly instead of getting stranded.
+- **Contact Before Departing Key Hubs:** When standing on an active refueling hub (`need_hc`), repair hub (`need_ru`), matching buyer hub, or un-contacted district with `action:contact` enabled (`hours_left >= 2`), Duke makes contact before moving on—ensuring an earlier encounter on the same day never skips `HC`/`RU`/cargo transactions.
 
 ### 3.3 Survival, Supplies, Repairs & Space Combat Escape
 - **Essential Supply Discipline:**
   - **`HC` (Hypercharges):** Stock up to `5 HC` (or `6 HC` if `cash >= 2,500 S`) at `<= 620 S`.
-  - **`RU` (Repair Units):** Maintain `2 RU` normally (`<= 190 S`), or buy up to `3 RU` (`<= 320 S`) whenever `broken_systems` or `hull_hits > 0`; route toward `Spaceport`/`Industrial`/`Mining` when drives are broken with `0 RU`; execute `action:rrr` repairs immediately when `drive_broken` or `hull_hits >= 2`.
+  - **`RU` (Repair Units):** Maintain `2 RU` normally (`<= 190 S`), or buy up to `3 RU` (`<= 320 S`) whenever `broken_systems` or `hull_hits > 0`; route toward `Spaceport`/`Industrial`/`Mining`/`Space Station` when drives are broken with `0 RU`; execute `action:rrr` repairs immediately when `hull_hits >= 1` or any system is broken (so hyperjump `risk_factor` stays at `0` in `Deep Space`).
   - **`LSU` (Life Support):** Top up to `2 LSU` at `<= 220 S`.
 - **Medical & Space Combat Guards:** Never trigger `action:medical` without `>= 35 S` cash; break away from space combat (`combat:escape`) if `hull_hits >= 2`, `hull_hits >= 1` vs `2+` ships, or outnumbered `3+`; escape personal combat at `END <= 2` (or `END <= 4` vs multiple foes).
 
-### 3.4 High-Variance Rogue Choices & Financial Management
-- **Wagers (`ev_wager`):** Accept casino and syndicate bets whenever remaining cash stays `>= 200 S` (or when desperate in loan default).
+### 3.4 Bounded Wagers, Rogue Choices, Caches & Financial Management
+- **Gambling Loop Prevention (`ev_wager`):** An earlier iteration accepted every wager and yielded `+18/+44` Casino attractiveness, causing heavy multi-day loops (`~220` wagers/20g, up to `988` steps on `Gambling`). `heuristic_v2` now restricts gambling strictly:
+  - Enforces a **career cap (`< 8` wagers)**, a **3-day wager cooldown** (`recent_wagers_3d == 0`), a **4-day loss cooldown** (`day - last_wager_lost_day >= 4`), and a strict **`cash >= 2 * bet + 500 S`** bankroll buffer (bypassed only as a desperate bailout during `loan_in_default`).
+  - Removes `Gambling` terrain's persistent bonus and penalizes `Gambling` (`-45` on cooldown, `-4` off cooldown) and suppresses `action:contact` on `Gambling` while cooling down.
 - **Close-Quarters Brawling (`combat:brawl`):** Switch to bare-knuckle brawling when enemies are softened (`END <= 3`) or 35% of the time when Duke is healthy (`END >= 7`) in ground skirmishes.
 - **Inspections (`ev_bribe` / `ev_fight`):** When `wanted`, carrying exposed contraband, or holding forged papers, fight 40% of the time with strong crew/endurance or bribe authorities with Cunning; on lawless/low-wealth frontier worlds (`wealth <= 40`), occasionally flash a bluff bribe (25%) or draw iron (15%).
-- **Crew Recruitment (`ev_hire`):** Hire up to 4 specialists once cash reaches `700+ S` to boost firepower and absorb hazards.
-- **Desperate Hot-Jumps & Stasis Gambit:** Reserve risky `Orbit`/`Space Station` hot-jumps (`risk >= 4`) for genuine emergencies (wanted warrant, imminent loan default repossession, or high-value cargo run late in the day); if stuck in jail for `>= 4` days (`e023`), gamble on emergency stasis (`jail:stasis`).
-- **Bank Reserve vs. Principal Paydown:** Deposit half into bank at `cash >= 4,500 S` until reaching a `5,000 S` interest/emergency buffer (`total_bank < 5,000`), then funnel surplus `6,000+ S` cash chunks directly into `action:pay_loan`, withdrawing full local balances the moment `cash + current_bank >= loan_principal`.
+- **Crew, Stashes & Desperate Moves:** Hire up to 4 crewmates (`cash >= 700 S`); place one emergency `500 S` cache (`action:cache_500`) on low-discovery surface nodes (`factor <= 2`, `cash >= 5,500 S`, `day <= 70`) and recover it on subsequent days when short on cash (`< 4,500 S`); reserve risky `Orbit`/`Space Station` hot-jumps exclusively for wanted warrants or imminent default (`<= 6` days left); use `jail:stasis` after `>= 4` days imprisoned.
+- **Disjoint Bank & Principal Paydown:** Deposit half once per day when `cash >= 5,500 S`, `total_bank < 4,500 S`, and not in loan default; withdraw cleanly whenever consolidating to finish `loan_principal`, during loan default, or when `cash < 1,000 S`; prioritize full-payoff (`pay_amt >= loan_principal`) wins immediately and jump toward systems holding `>= 1,500 S` bank reserves when ready to pay down the ship.
 
 ---
 
-## 4. 20-Game Headless Benchmark Evaluation (`seeds 1000..1019`, `max_days=100`)
+## 4. 20-Game Headless Benchmark Evaluation (`seeds 1000..1019`, `max_days=100`, `max_steps=2400`)
 
-Measured headlessly via `GameEngine` and `choose_bot_action` using identical starting seeds `1000..1019`, comparing `random_baseline`, prior `heuristic_v1`, and updated `heuristic_v2`.
+Measured headlessly via `GameEngine` and `choose_bot_action` using identical starting seeds `1000..1019`, comparing `random_baseline`, legacy `heuristic_v1`, and updated `heuristic_v2`.
 
-### 4.1 Outcome, Financial & Navigational Metrics
+### 4.1 Outcome, Exploration & Economic Metrics
 
-| Strategy | Mode | W / D / T (20g) | Win Rate | Avg Days | Avg Final Wealth (Max) | Avg Loan Left (Min) | Avg Systems | Avg Jumps | Avg Trades |
+| Strategy | Mode | W / D / T (20g) | Win Rate | Avg Days | Avg Wealth (Max) | Unique Nodes / Game | Unique Systems / Game | Avg Jumps | Avg Trades |
 | --- | --- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `random_baseline` | Standard (120k) | 0 / 20 / 0 | 0.0% | 13.8 | 432 S (1,500) | 119,389 S (117,975) | 2.00 | 1.70 | 1.05 |
-| `heuristic_v1` | Standard (120k) | 0 / 11 / 9 | 0.0% | 64.0 | 1,587 S (3,740) | 119,698 S (113,960) | 1.00 | 0.00 | 6.45 |
-| **`heuristic_v2`** | **Standard (120k)** | **0 / 6 / 14** | **0.0%** | **88.2** | **6,462 S (13,624)** | **106,937 S (78,367)** | **3.80** | **3.85** | **21.20** |
-| `random_baseline` | Novice (25k) | 0 / 20 / 0 | 0.0% | 23.0 | 847 S (3,500) | 22,981 S (20,760) | 2.25 | 1.80 | 1.55 |
-| `heuristic_v1` | Novice (25k) | 0 / 12 / 8 | 0.0% | 71.7 | 2,480 S (5,320) | 19,664 S (11,800) | 1.00 | 0.00 | 13.20 |
-| **`heuristic_v2`** | **Novice (25k)** | **6 / 6 / 8** | **30.0%** | **74.8** | **6,298 S (16,081)** | **10,508 S (0)** | **3.70** | **3.45** | **12.70** |
+| `random_baseline` | Standard (120k) | 0 / 20 / 0 | 0.0% | 13.8 | 432 S (1,500) | 5.9 | 2.00 | 1.7 | 1.1 |
+| `heuristic_v1` | Standard (120k) | 0 / 11 / 9 | 0.0% | 64.0 | 1,587 S (3,740) | 1.1 | 1.00 | 0.0 | 6.5 |
+| **`heuristic_v2`** | **Standard (120k)** | **0 / 11 / 9** | **0.0%** | **75.0** | **6,313 S (23,999)** | **41.7** | **6.50** | **8.4** | **30.5** |
+| `heuristic_v1` | Novice (25k) | 0 / 12 / 8 | 0.0% | 71.7 | 2,480 S (5,320) | 1.4 | 1.00 | 0.0 | 13.2 |
+| **`heuristic_v2`** | **Novice (25k)** | **4 / 7 / 9** | **20.0%** | **72.2** | **8,996 S (21,492)** | **43.5** | **6.55** | **8.8** | **33.1** |
 
-*Note on Standard 120,000 S loan horizon:* Paying off `120,000 S` principal plus weekly interest generally exceeds 100 days at typical Star Smuggler cargo margins; across a 300-day horizon (`seeds 1000..1019`), `heuristic_v1` suffers **20 / 20 defeats** (avg 112.5d, avg loan remaining `117,139 S`), while `heuristic_v2` cuts defeats to **12 / 20** with 8 surviving captains and pays down principal to **93,954 S avg (`61,481 S` best)**.
+### 4.2 Narrative Excitement & Gambling Reduction (Totals Across 20 Games)
 
-### 4.2 Narrative Excitement & Combat Telemetry (Totals Across 20 Games)
-
-| Strategy | Mode | Unique Events | Fights W / L | Brawls | Wagers | Bribes | Shootouts Init | Hot-Jumps | Crew Hired |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `random_baseline` | Standard | 65 | 2 / 41 (4.7%) | 45 | 2 | 1 | 6 | 14 | 2 |
-| `heuristic_v1` | Standard | 21 | 206 / 27 (88.4%) | 0 | 0 | 0 | 0 | 0 | 7 |
-| **`heuristic_v2`** | **Standard** | **120** | **1,295 / 6 (99.5%)** | **2,258** | **220** | **15** | **2** | **3** | **60** |
-| `random_baseline` | Novice | 79 | 4 / 61 (6.2%) | 51 | 3 | 0 | 9 | 17 | 2 |
-| `heuristic_v1` | Novice | 28 | 592 / 20 (96.7%) | 0 | 0 | 0 | 0 | 0 | 25 |
-| **`heuristic_v2`** | **Novice** | **112** | **1,098 / 7 (99.4%)** | **2,027** | **151** | **13** | **3** | **5** | **59** |
+| Strategy | Mode | Unique Event Refs | Wagers (vs. Prior v2) | Bribes | Shootouts Init | Max Steps on Any Single Node |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `random_baseline` | Standard | 70 | 2 | 1 | 6 | 64 |
+| `heuristic_v1` | Standard | 25 | 0 | 0 | 0 | 468 (`regari_p1R_spaceport`) |
+| **`heuristic_v2`** | **Standard** | **137** | **65** *(down from 220, -70%)* | **13** | **14** | **236 (`imperia_p1R_spaceport`)** |
+| `heuristic_v1` | Novice | 32 | 0 | 0 | 0 | 484 (`regari_p1R_spaceport`) |
+| **`heuristic_v2`** | **Novice** | **140** | **77** *(down from 151, -49%)* | **38** | **19** | **276 (`imperia_p1R_spaceport`)** |
 
 ### 4.3 Key Improvements Summary
-- **Novice Win Rate:** `0.0% → 30.0%` (`0/20 → 6/20` wins within 100 days); average remaining loan nearly halved (`19,664 S → 10,508 S`).
-- **Standard Wealth & Survival:** `4.1×` higher average wealth (`1,587 S → 6,462 S`), `10×` more principal paid off inside 100 days (`302 S → 13,063 S` avg), and early defeats cut nearly in half (`11 → 6`).
-- **Story Variety:** `4.0×–5.7×` more unique events triggered per 20-game batch (`21 → 120` Standard; `28 → 112` Novice), transforming runs from single-node grinding into multi-system smuggling sagas packed with wagers, crew recruitment, customs bribes, brawls, and hyperjumps.
+- **Novice Performance & Wealth:** `20.0%` Novice wins (`4 / 20`) with `8,996 S` avg / `21,492 S` peak wealth (and `6,313 S` avg / `23,999 S` peak wealth in Standard) vs `0 / 20` wins and `1,587 S` avg in `heuristic_v1`.
+- **Broad Exploration & Zero Gambling Loops:** Expanded coverage from `1.1–1.4` nodes across `1.00` system (`heuristic_v1`) to **`41.7` unique nodes / `6.50` systems** (Standard) and **`43.5` nodes / `6.55` systems** (Novice), while slashing gambling loops by **49–70%** (`65`/`77` wagers) and eliminating `Gambling` from all top-visited nodes (`max single-node steps <= 276` across all 40 runs).
+- **Rich Narrative & Trade Throughput:** **`137` / `140` distinct event refs** triggered per 20-game run with active bribery (`13`–`38`), initiated shootouts (`14`–`19`), and `30–33` market trades per campaign.
 
----
-
-## 5. Known Limitations & Future Improvements
-
-1. **Multi-Hop Path Planning for Distant Bank Balances:** If Duke builds a `> 5,000 S` balance across multiple systems, routing explicitly back to the system holding the largest frozen/liquid bank account when `total_wealth >= loan_principal` would convert more near-wins (such as `20,000+ S` net worth runs) into immediate loan payoffs.
-2. **Dynamic Endgame Risk Shift:** In Standard mode past Day 100 when behind on loan principal, shifting further into high-stakes contraband smuggling and `forged_papers` black-market flips could push `120,000 S` runs past the payoff finish line.
-3. **Emergency Broke Recovery:** Occasionally a captain whose ship loses hull/cash while stuck on a single system can fall into loan default (`1` Novice, `1` Standard default in 100d); caching `500 S` (`action:cache_500`) before risky wanted runs or intentionally gambling small stakes when broke can further reduce defaults.
