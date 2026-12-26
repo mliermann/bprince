@@ -1,0 +1,289 @@
+"""Comprehensive unit and headless fuzz tests for src/star_smuggler/."""
+
+from __future__ import annotations
+
+import random
+import tempfile
+import unittest
+from pathlib import Path
+
+from star_smuggler.app.autoplay import (
+    STRATEGY_OPTIMIZED,
+    STRATEGY_RANDOM,
+    choose_bot_action,
+    run_benchmark,
+)
+from star_smuggler.app.save_manager import SaveManager
+from star_smuggler.app.session import GameSession
+from star_smuggler.engine.combat import apply_starship_crit, resolve_combat_round, start_combat
+from star_smuggler.engine.config import DifficultyConfig
+from star_smuggler.engine.data_loader import load_game_data
+from star_smuggler.engine.dice import DiceRoller
+from star_smuggler.engine.economy import (
+    deposit_bank,
+    execute_buy,
+    execute_sell,
+    heal_duke_medical,
+    make_trade_offer,
+    pay_loan_principal,
+    place_cache,
+    process_weekly_loan,
+    recover_caches_here,
+    withdraw_bank,
+)
+from star_smuggler.engine.engine import GameEngine
+from star_smuggler.engine.events import lookup_r233, resolve_stasis_recovery
+from star_smuggler.engine.sector import (
+    hyperjump_cost,
+    hyperjump_distances,
+    hyperjump_risk_factor,
+    legal_local_moves,
+    node_access_allowed,
+)
+from star_smuggler.engine.state import EnemyUnit, GameState
+from star_smuggler.engine.victory import build_campaign_summary, check_victory_or_defeat, next_campaign_cunning
+from star_smuggler.ui.audio import SoundManager, classify_step_sound
+from star_smuggler.ui.map_renderer import compute_map_hits
+
+
+class TestStarSmugglerDataAndSector(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.data = load_game_data()
+
+    def test_loaded_sector_counts(self) -> None:
+        self.assertEqual(len(self.data.systems), 10)
+        self.assertEqual(sum(len(s.planets) for s in self.data.systems.values()), 15)
+        self.assertEqual(sum(1 for s in self.data.systems.values() if s.has_asteroids), 4)
+        self.assertEqual(len(self.data.patterns), 6)
+        self.assertGreaterEqual(len(self.data.nodes), 190)
+        self.assertGreaterEqual(len(self.data.events), 200)
+        self.assertIn("e016", self.data.events)
+        self.assertIn("e019", self.data.events)
+        self.assertIn("e023", self.data.events)
+        self.assertIn("e025", self.data.events)
+
+    def test_all_six_connection_patterns_reachable(self) -> None:
+        for pat in ("1", "2", "3", "4", "5", "6"):
+            dists = hyperjump_distances(self.data, pat, "regari")
+            self.assertEqual(dists["regari"], 0)
+            self.assertTrue(any(v == 1 for v in dists.values()), f"pattern {pat} has no 1-jump neighbor")
+            self.assertTrue(all(1 <= v <= 3 for k, v in dists.items() if k != "regari"))
+
+    def test_hyperjump_costs_and_risk_factor(self) -> None:
+        self.assertEqual(hyperjump_cost(1), 1)
+        self.assertEqual(hyperjump_cost(2), 3)
+        self.assertEqual(hyperjump_cost(3), 5)
+        self.assertIsNone(hyperjump_cost(4))
+
+        eng = GameEngine(self.data)
+        st = eng.new_game(seed=10).state
+        # Start on planet surface -> +5 risk
+        self.assertEqual(hyperjump_risk_factor(st, self.data), 5)
+        st.current_node = "regari_p1_orbit"
+        self.assertEqual(hyperjump_risk_factor(st, self.data), 4)
+        st.current_node = "regari_deep_space"
+        self.assertEqual(hyperjump_risk_factor(st, self.data), 0)
+        st.ship.hull_hits = 2
+        self.assertEqual(hyperjump_risk_factor(st, self.data), 2)
+
+    def test_surface_access_rules_r204g(self) -> None:
+        white = next(n for n in self.data.nodes.values() if n.level == "surface" and n.access == "white")
+        yellow = next(n for n in self.data.nodes.values() if n.level == "surface" and n.access == "yellow")
+        red = next(n for n in self.data.nodes.values() if n.level == "surface" and n.access == "red")
+        purple = next(n for n in self.data.nodes.values() if n.level == "surface" and n.access == "purple")
+
+        self.assertTrue(node_access_allowed(white, "starship"))
+        self.assertFalse(node_access_allowed(yellow, "starship"))
+        self.assertTrue(node_access_allowed(yellow, "commercial"))
+        self.assertFalse(node_access_allowed(red, "skimmer"))
+        self.assertTrue(node_access_allowed(red, "foot"))
+        self.assertFalse(node_access_allowed(purple, "foot"))
+        self.assertTrue(node_access_allowed(purple, "starship"))
+
+    def test_map_hit_testing_all_tabs(self) -> None:
+        eng = GameEngine(self.data)
+        st = eng.new_game(seed=7).state
+        for tab in ("sector", "system", "surface"):
+            hits, edges = compute_map_hits(st, self.data, tab, (10, 10, 700, 500))
+            self.assertGreater(len(hits), 0, f"tab {tab} produced no hits")
+            self.assertGreater(len(edges), 0, f"tab {tab} produced no edges")
+
+
+class TestStarSmugglerMechanics(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.data = load_game_data()
+        cls.engine = GameEngine(cls.data)
+
+    def test_loan_interest_default_and_payoff_victory(self) -> None:
+        st = self.engine.new_game(seed=1, config=DifficultyConfig(starting_loan=2000, starting_cash=200)).state
+        # Miss weekly interest -> triggers default
+        paid, msg = process_weekly_loan(st, self.data)
+        self.assertFalse(paid)
+        self.assertTrue(st.loan_in_default)
+        self.assertEqual(st.loan_default_days_left, 30)
+        self.assertIn("DEFAULT", msg)
+
+        # Countdown hits zero -> defeat
+        st.loan_default_days_left = 0
+        self.assertTrue(check_victory_or_defeat(st, self.data))
+        self.assertEqual(st.outcome, "defeat")
+
+        # Pay off full loan -> victory + rich narrative summary
+        st2 = self.engine.new_game(seed=2, config=DifficultyConfig(starting_loan=2000, starting_cash=2500)).state
+        st2.record_event_seen("e016")
+        ok, _ = pay_loan_principal(st2, 2000)
+        self.assertTrue(ok)
+        self.assertTrue(check_victory_or_defeat(st2, self.data))
+        self.assertEqual(st2.outcome, "victory")
+        self.assertIn("VICTORY ACHIEVED", st2.outcome_reason)
+        self.assertIn("e016", st2.outcome_reason)
+        self.assertIn(self.data.event_title("e016"), st2.outcome_reason)
+        self.assertEqual(next_campaign_cunning(4, "victory"), 3)
+        self.assertEqual(next_campaign_cunning(4, "defeat"), 5)
+
+    def test_banking_forged_papers_and_caches(self) -> None:
+        st = self.engine.new_game(seed=3, config=DifficultyConfig(starting_cash=1000)).state
+        ok, _ = deposit_bank(st, self.data, 600)
+        self.assertTrue(ok)
+        self.assertEqual(st.current_bank_balance, 600)
+
+        # Forged papers check
+        st.papers_type = "forged"
+        st.cunning = 0  # Guaranteed fail on 1d6
+        dice = DiceRoller.from_seed(99)
+        ok, msg = withdraw_bank(st, self.data, dice, 600)
+        self.assertFalse(ok)
+        self.assertTrue(st.is_wanted_here)
+        self.assertIn("WANTED", msg)
+
+        # Cache placement and recovery
+        ok_c, _ = place_cache(st, self.data, 200)
+        self.assertTrue(ok_c)
+        self.assertEqual(len(st.caches), 1)
+        msgs = recover_caches_here(st, self.data, DiceRoller.from_seed(5))
+        self.assertEqual(len(msgs), 1)
+        self.assertEqual(len(st.caches), 0)
+
+    def test_trade_and_medical_healing(self) -> None:
+        st = self.engine.new_game(seed=4, config=DifficultyConfig(starting_cash=5000)).state
+        before_brandy = st.ship.secret_holds.get("brandy", 0)
+        dice = DiceRoller.from_seed(42)
+        offer = make_trade_offer(st, self.data, dice, "e016", "Kroyxan Brandy", forced_item="brandy")
+        self.assertLess(offer.sell_price, offer.buy_price)
+        ok_b, _ = execute_buy(st, self.data, offer, qty=1, secret=True)
+        self.assertTrue(ok_b)
+        self.assertEqual(st.ship.secret_holds.get("brandy"), before_brandy + 1)
+        ok_s, _ = execute_sell(st, offer, qty=1)
+        self.assertTrue(ok_s)
+        self.assertEqual(st.ship.total_cargo_items("brandy"), before_brandy)
+
+        # Move to a medical node (City) and heal
+        med_node = next(n for n in self.data.nodes.values() if n.medical and n.sys_id == "regari")
+        st.current_node = med_node.id
+        st.duke.wounds = 3
+        ok_m, _ = heal_duke_medical(st, self.data)
+        self.assertTrue(ok_m)
+        self.assertLess(st.duke.wounds, 3)
+
+    def test_combat_and_starship_crit(self) -> None:
+        st = self.engine.new_game(seed=5).state
+        start_combat(
+            st,
+            source_event="e017",
+            title="Police Patrol",
+            enemies=[EnemyUnit(name="Officer", marksmanship=4, hand_to_hand=3, max_endurance=2, reward=50)],
+            is_space=False,
+            surrender_jail=True,
+        )
+        ended = False
+        dice = DiceRoller.from_seed(11)
+        for _ in range(12):
+            ended, _ = resolve_combat_round(st, self.data, dice, "shoot")
+            if ended:
+                break
+        self.assertTrue(ended)
+        msg = apply_starship_crit(st, self.data, DiceRoller.from_seed(12))
+        self.assertIn("CRITICAL HIT", msg)
+
+    def test_r233_lookup_and_stasis_recovery(self) -> None:
+        st = self.engine.new_game(seed=6).state
+        dice = DiceRoller.from_seed(13)
+        for terrain in ("City", "Spaceport", "Space Station", "Ruins", "Mining"):
+            code, _ = lookup_r233(st, self.data, dice, terrain, is_entry=True)
+            self.assertTrue(bool(code))
+        st_txt = resolve_stasis_recovery(st, self.data, DiceRoller.from_seed(2))
+        self.assertTrue(len(st_txt) > 0)
+        self.assertEqual(st.times_in_stasis, 1)
+
+    def test_state_json_roundtrip_and_summary(self) -> None:
+        st = self.engine.new_game(seed=77).state
+        st.record_event_seen("e025")
+        st.record_enemy("Pirate", 2)
+        raw = st.to_json()
+        restored = GameState.from_json(raw)
+        self.assertEqual(restored.seed, st.seed)
+        self.assertEqual(restored.current_node, st.current_node)
+        self.assertEqual(restored.ship.hypercharges, st.ship.hypercharges)
+        summary = build_campaign_summary(restored, "victory", "Paid off loan.", data=self.data)
+        self.assertIn("e025", summary)
+        self.assertIn("Pirate (x2)", summary)
+
+    def test_save_manager_and_separate_bot_stats(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            sm = SaveManager(base_dir=Path(td))
+            sess = GameSession(data=self.data, saves=sm)
+            sess.start_new(seed=88, config=DifficultyConfig(starting_loan=1000, starting_cash=1500), is_bot_run=False)
+            self.assertTrue(sess.save_slot("slot1"))
+            self.assertTrue(sess.load_slot("slot1"))
+            # Human victory updates profile carryover Cunning
+            before_c = sess.state.cunning
+            sess.apply("action:pay_loan:1000")
+            self.assertEqual(sess.state.outcome, "victory")
+            self.assertEqual(sm.load_profile().victories, 1)
+            self.assertEqual(sm.load_profile().carryover_cunning, next_campaign_cunning(before_c, "victory"))
+            # Bot run records ONLY in bot_stats.json, never human profile
+            sess.start_new(seed=89, config=DifficultyConfig(starting_loan=1000, starting_cash=1500), is_bot_run=True)
+            sess.apply("action:pay_loan:1000")
+            self.assertEqual(sm.load_profile().victories, 1)
+            self.assertEqual(sm.load_bot_stats()["strategies"]["heuristic_v1"]["victories"], 1)
+
+    def test_audio_classifier_and_headless_fallback(self) -> None:
+        cue = classify_step_sound([], "action", "combat", "a", "a", None, 100, 100, 0, 0)
+        self.assertEqual(cue, "combat_start")
+        self.assertEqual(classify_step_sound([], "action", "action", "a", "a", "victory", 100, 100, 0, 0), "victory")
+        snd = SoundManager(enabled=False)
+        snd.play("ui_click")  # Safe no-op
+
+    def test_legal_moves_exist_from_start(self) -> None:
+        st = self.engine.new_game(seed=1982).state
+        moves = legal_local_moves(st, self.data)
+        self.assertGreater(len(moves), 0)
+
+    def test_autoplay_benchmark_and_150_fuzz_campaigns(self) -> None:
+        bench_opt = run_benchmark(games=15, strategy=STRATEGY_OPTIMIZED, base_seed=2000, max_days=30, config=DifficultyConfig(novice_mode=True))
+        bench_rnd = run_benchmark(games=10, strategy=STRATEGY_RANDOM, base_seed=2100, max_days=20)
+        self.assertEqual(bench_opt.games, 15)
+        self.assertEqual(bench_rnd.games, 10)
+
+        # 150 seeded headless fuzz campaigns checking zero crashes and valid prompts
+        for seed in range(1, 151):
+            cfg = DifficultyConfig(connection_pattern="random" if seed % 3 == 0 else str((seed % 6) + 1), novice_mode=(seed % 5 == 0))
+            res = self.engine.new_game(seed=seed, config=cfg)
+            st, pr = res.state, res.prompt
+            rng = random.Random(seed * 31)
+            for _ in range(90):
+                if st.outcome is not None:
+                    break
+                strat = STRATEGY_OPTIMIZED if seed % 2 == 0 else STRATEGY_RANDOM
+                act = choose_bot_action(st, pr, self.data, strategy=strat, rng=rng)
+                res = self.engine.apply(st, act)
+                st, pr = res.state, res.prompt
+                self.assertIsNotNone(pr)
+                self.assertTrue(len(pr.options) > 0)
+            self.assertGreaterEqual(st.day, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

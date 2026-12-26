@@ -1,0 +1,1014 @@
+{
+  "r233_entry_contact": {
+    "City": [
+      "e129",
+      "r337",
+      "r339",
+      "e011",
+      "e185",
+      "r205a",
+      "SYST"
+    ],
+    "Colony": [
+      "e019",
+      "e185",
+      "e137",
+      "r329",
+      "e198",
+      "r205b",
+      "SYST"
+    ],
+    "Craters": [
+      "e070",
+      "SYST",
+      "e140",
+      "e196",
+      "e085",
+      "r205c",
+      "e168"
+    ],
+    "Gambling": [
+      "e006",
+      "r331",
+      "r334",
+      "e014",
+      "SYST",
+      "r205d",
+      "e071"
+    ],
+    "Industrial": [
+      "e181",
+      "r333",
+      "e010",
+      "r335",
+      "e146",
+      "r205e",
+      "SYST"
+    ],
+    "Military": [
+      "e059",
+      "e077",
+      "e003",
+      "e086",
+      "SYST",
+      "r205f",
+      "e018"
+    ],
+    "Mining": [
+      "e181",
+      "e005",
+      "e190",
+      "SYST",
+      "e072",
+      "r205g",
+      "e172"
+    ],
+    "Palace": [
+      "e059",
+      "e199",
+      "e012",
+      "r336",
+      "SYST",
+      "e131",
+      "e175"
+    ],
+    "Prison": [
+      "e417",
+      "e008",
+      "e190",
+      "e087",
+      "SYST",
+      "r205i",
+      "e073"
+    ],
+    "Rough": [
+      "e154",
+      "e015",
+      "SYST",
+      "e168",
+      "e188",
+      "e196",
+      "e178"
+    ],
+    "Ruins": [
+      "e150",
+      "SYST",
+      "e004",
+      "e070",
+      "e088",
+      "r205k",
+      "e084"
+    ],
+    "Rural": [
+      "r338",
+      "e016",
+      "e005",
+      "SYST",
+      "e188",
+      "r205l",
+      "e180"
+    ],
+    "Scientific": [
+      "e017",
+      "e009",
+      "e127",
+      "e158",
+      "r205m",
+      "SYST",
+      "e075"
+    ],
+    "Slums": [
+      "e142",
+      "r332",
+      "r337",
+      "e076",
+      "e013",
+      "r205n",
+      "SYST"
+    ],
+    "Spaceport": [
+      "e019",
+      "e409",
+      "r330",
+      "e185",
+      "SYST",
+      "e002",
+      "r205o"
+    ],
+    "Space Station": [
+      "e019",
+      "SYST",
+      "e002",
+      "e007",
+      "e125",
+      "r328",
+      "r205p"
+    ]
+  },
+  "r233_syst": {
+    "regari": {
+      "1": "e122",
+      "2": "e122",
+      "3": "e147",
+      "4": "e147",
+      "5": "e147",
+      "6": "e192"
+    },
+    "palatek": {
+      "1": "e126",
+      "2": "e126",
+      "3": "e151",
+      "4": "e151",
+      "5": "e151",
+      "6": "e139"
+    },
+    "byzantium": {
+      "1": "e131",
+      "2": "e131",
+      "3": "e155",
+      "4": "e155",
+      "5": "e155",
+      "6": "e123"
+    },
+    "imperia": {
+      "1": "e136",
+      "2": "e136",
+      "3": "e159",
+      "4": "e159",
+      "5": "e159",
+      "6": "e424"
+    },
+    "talitar": {
+      "1": "e141",
+      "2": "e141",
+      "3": "e134",
+      "4": "e134",
+      "5": "e134",
+      "6": "e191"
+    },
+    "cubro": {
+      "1": "e145",
+      "2": "e145",
+      "3": "e124",
+      "4": "e124",
+      "5": "e124",
+      "6": "e135"
+    },
+    "uruskop": {
+      "1": "e149",
+      "2": "e149",
+      "3": "e128",
+      "4": "e128",
+      "5": "e128",
+      "6": "e188"
+    },
+    "nipna": {
+      "1": "e153",
+      "2": "e153",
+      "3": "e133",
+      "4": "e133",
+      "5": "e133",
+      "6": "e156"
+    },
+    "mynkuria": {
+      "1": "e157",
+      "2": "e157",
+      "3": "e138",
+      "4": "e138",
+      "5": "e138",
+      "6": "e152"
+    },
+    "new_karma": {
+      "1": "e089",
+      "2": "e089",
+      "3": "e143",
+      "4": "e143",
+      "5": "e143",
+      "6": "e148"
+    }
+  },
+  "r205_tables": {
+    "r205a": {
+      "hours": 1,
+      "dice": "2d6",
+      "entries": {
+        "2": "e063",
+        "3": "none",
+        "4": "e045",
+        "5": "e031",
+        "6": "e060",
+        "7": "e026",
+        "8": "e074",
+        "9": "e029",
+        "10": "e032",
+        "11": "e062",
+        "12": "e065"
+      }
+    },
+    "r205b": {
+      "hours": 1,
+      "dice": "2d6",
+      "entries": {
+        "2": "e025",
+        "3": "none",
+        "4": "e045",
+        "5": "e043",
+        "6": "e061",
+        "7": "e030",
+        "8": "e026",
+        "9": "e028",
+        "10": "e038",
+        "11": "e033",
+        "12": "e051"
+      }
+    },
+    "r205c": {
+      "hours": 6,
+      "dice": "1d6",
+      "entries": {
+        "1": "none",
+        "2": "e070",
+        "3": "e043",
+        "4": "e041",
+        "5": "e049",
+        "6": "e085"
+      }
+    },
+    "r205d": {
+      "hours": 1,
+      "dice": "2d6",
+      "entries": {
+        "2": "e048",
+        "3": "none",
+        "4": "e047",
+        "5": "e062",
+        "6": "e064",
+        "7": "e071",
+        "8": "e074",
+        "9": "e060",
+        "10": "e065",
+        "11": "e027",
+        "12": "e069"
+      }
+    },
+    "r205e": {
+      "hours": 2,
+      "dice": "2d6",
+      "entries": {
+        "2": "e067",
+        "3": "e033",
+        "4": "e037",
+        "5": "e041",
+        "6": "e060",
+        "7": "e030",
+        "8": "e026",
+        "9": "e074",
+        "10": "e028",
+        "11": "e043",
+        "12": "e057"
+      }
+    },
+    "r205f": {
+      "hours": 4,
+      "dice": "1d6",
+      "entries": {
+        "1": "e050",
+        "2": "e086",
+        "3": "none",
+        "4": "e054",
+        "5": "e044",
+        "6": "e069"
+      }
+    },
+    "r205g": {
+      "hours": 3,
+      "dice": "2d6",
+      "entries": {
+        "2": "e061",
+        "3": "none",
+        "4": "e027",
+        "5": "e063",
+        "6": "e072",
+        "7": "e028",
+        "8": "e030",
+        "9": "e062",
+        "10": "e044",
+        "11": "e074",
+        "12": "e041"
+      }
+    },
+    "r205i": {
+      "hours": 2,
+      "dice": "1d6",
+      "entries": {
+        "1": "e073",
+        "2": "none",
+        "3": "e064",
+        "4": "e087",
+        "5": "e057",
+        "6": "none"
+      }
+    },
+    "r205k": {
+      "hours": 5,
+      "dice": "2d6",
+      "entries": {
+        "2": "e034",
+        "3": "e041",
+        "4": "e032",
+        "5": "e043",
+        "6": "e084",
+        "7": "e032",
+        "8": "e088",
+        "9": "e039",
+        "10": "e045",
+        "11": "e030",
+        "12": "e043"
+      }
+    },
+    "r205l": {
+      "hours": 3,
+      "dice": "2d6",
+      "entries": {
+        "2": "e046",
+        "3": "none",
+        "4": "e062",
+        "5": "e061",
+        "6": "e027",
+        "7": "e028",
+        "8": "e074",
+        "9": "e031",
+        "10": "e041",
+        "11": "e065",
+        "12": "e063"
+      }
+    },
+    "r205m": {
+      "hours": 1,
+      "dice": "2d6",
+      "entries": {
+        "2": "e057",
+        "3": "none",
+        "4": "e075",
+        "5": "e067",
+        "6": "e060",
+        "7": "e074",
+        "8": "e039",
+        "9": "e041",
+        "10": "e045",
+        "11": "e051",
+        "12": "e055"
+      }
+    },
+    "r205n": {
+      "hours": 2,
+      "dice": "2d6",
+      "entries": {
+        "2": "e066",
+        "3": "e042",
+        "4": "none",
+        "5": "e027",
+        "6": "e062",
+        "7": "e076",
+        "8": "e064",
+        "9": "e047",
+        "10": "e074",
+        "11": "e052",
+        "12": "e065"
+      }
+    },
+    "r205o": {
+      "hours": 1,
+      "dice": "2d6",
+      "entries": {
+        "2": "e057",
+        "3": "none",
+        "4": "e055",
+        "5": "e034",
+        "6": "e074",
+        "7": "e025",
+        "8": "e043",
+        "9": "e037",
+        "10": "e067",
+        "11": "e066",
+        "12": "e065"
+      }
+    },
+    "r205p": {
+      "hours": 1,
+      "dice": "2d6",
+      "entries": {
+        "2": "e060",
+        "3": "none",
+        "4": "e035",
+        "5": "e044",
+        "6": "e027",
+        "7": "e025",
+        "8": "e074",
+        "9": "e057",
+        "10": "e067",
+        "11": "e066",
+        "12": "e068"
+      }
+    }
+  },
+  "r235_tech_buckets": [
+    0,
+    10,
+    15,
+    20,
+    25,
+    30,
+    40,
+    50,
+    60,
+    70,
+    100
+  ],
+  "r235_tech_matrix": {
+    "1": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "2": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "3": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      6
+    ],
+    "4": [
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      6,
+      6
+    ],
+    "5": [
+      1,
+      1,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      6,
+      6,
+      6
+    ],
+    "6": [
+      1,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      6,
+      6,
+      6,
+      6
+    ]
+  },
+  "r236_equipment": {
+    "fu": {
+      "name": "Fuel Unit (FU)",
+      "cu": 1,
+      "base_price": 40,
+      "category": "supply",
+      "illegal": false
+    },
+    "lsu": {
+      "name": "Life Support Unit (LSU)",
+      "cu": 1,
+      "base_price": 60,
+      "category": "supply",
+      "illegal": false
+    },
+    "ru": {
+      "name": "Repair Unit (RU)",
+      "cu": 1,
+      "base_price": 80,
+      "category": "supply",
+      "illegal": false
+    },
+    "hc": {
+      "name": "Hypercharge",
+      "cu": 0,
+      "base_price": 500,
+      "category": "hypercharge",
+      "illegal": false
+    },
+    "utility_suit": {
+      "name": "Utility Suit",
+      "cu": 1,
+      "base_price": 300,
+      "category": "gear",
+      "illegal": false
+    },
+    "sidearm": {
+      "name": "Sidearm",
+      "cu": 0,
+      "base_price": 250,
+      "category": "weapon",
+      "illegal": false
+    },
+    "heavy_weapon": {
+      "name": "Heavy Hand Weapon",
+      "cu": 1,
+      "base_price": 600,
+      "category": "weapon",
+      "illegal": false
+    },
+    "stasis_unit": {
+      "name": "Stasis Unit",
+      "cu": 2,
+      "base_price": 1200,
+      "category": "gear",
+      "illegal": false
+    },
+    "brandy": {
+      "name": "Kroyxan Brandy",
+      "cu": 1,
+      "base_price": 450,
+      "category": "cargo",
+      "illegal": true
+    },
+    "spices": {
+      "name": "Exotic Spices",
+      "cu": 2,
+      "base_price": 800,
+      "category": "cargo",
+      "illegal": false
+    },
+    "gems": {
+      "name": "Cut Gems",
+      "cu": 1,
+      "base_price": 1500,
+      "category": "cargo",
+      "illegal": false
+    },
+    "stolen_art": {
+      "name": "Stolen Artwork",
+      "cu": 3,
+      "base_price": 2400,
+      "category": "cargo",
+      "illegal": true
+    },
+    "radioactives": {
+      "name": "Radioactives",
+      "cu": 2,
+      "base_price": 1800,
+      "category": "cargo",
+      "illegal": true
+    },
+    "rare_birds": {
+      "name": "Rare Birds",
+      "cu": 2,
+      "base_price": 1200,
+      "category": "cargo",
+      "illegal": false
+    },
+    "electronics": {
+      "name": "Precision Electronics",
+      "cu": 2,
+      "base_price": 1100,
+      "category": "cargo",
+      "illegal": false
+    },
+    "blueprints": {
+      "name": "Stolen Blueprints",
+      "cu": 1,
+      "base_price": 2800,
+      "category": "cargo",
+      "illegal": true
+    },
+    "forged_papers": {
+      "name": "Forged ID Papers",
+      "cu": 0,
+      "base_price": 350,
+      "category": "papers",
+      "illegal": true
+    },
+    "medical_kit": {
+      "name": "Med-Pack",
+      "cu": 1,
+      "base_price": 220,
+      "category": "gear",
+      "illegal": false
+    },
+    "relic": {
+      "name": "Ancient Relic",
+      "cu": 1,
+      "base_price": 3200,
+      "category": "cargo",
+      "illegal": false
+    },
+    "ore": {
+      "name": "Refined Ore",
+      "cu": 4,
+      "base_price": 600,
+      "category": "cargo",
+      "illegal": false
+    },
+    "luxury_goods": {
+      "name": "Luxury Goods",
+      "cu": 3,
+      "base_price": 1400,
+      "category": "cargo",
+      "illegal": false
+    }
+  },
+  "r237_starship_crits": {
+    "1": {
+      "system": "screens",
+      "text": "Defensive screens break down until repaired."
+    },
+    "2": {
+      "system": "ecm",
+      "text": "ECM suite breaks down until repaired."
+    },
+    "3": {
+      "system": "life_support",
+      "text": "Ship life support breaks down until repaired."
+    },
+    "4": {
+      "system": "comms",
+      "text": "Communications gear breaks down until repaired."
+    },
+    "5": {
+      "system": "drives",
+      "text": "Hyper/sublight drives break down until repaired."
+    },
+    "6": {
+      "system": "hull_breach",
+      "text": "Compartment penetrated! Roll cargo loss and crew hits."
+    }
+  },
+  "r238_detection": {
+    "foot": [
+      1,
+      1,
+      2,
+      3
+    ],
+    "commercial": [
+      1,
+      1,
+      3,
+      4
+    ],
+    "skimmer": [
+      1,
+      2,
+      4,
+      4
+    ],
+    "boat": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "shuttle": [
+      2,
+      3,
+      5,
+      6
+    ],
+    "starship": [
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "r240_stasis": {
+    "1": {
+      "years": -1,
+      "outcome": "defeat_lost_forever",
+      "cash_mult": 0.0,
+      "text": "Lost in stasis forever among drifting wreckage."
+    },
+    "2": {
+      "years": 850000,
+      "outcome": "defeat_culture_shock",
+      "cash_mult": 0.0,
+      "text": "Recovered 850,000 years later. The shock overwhelms you."
+    },
+    "3": {
+      "years": 1200,
+      "outcome": "survivor_broke",
+      "cash_mult": 0.0,
+      "text": "Recovered after 1,200 years. Currencies and accounts are worthless."
+    },
+    "4": {
+      "years": 230,
+      "outcome": "survivor_broke",
+      "cash_mult": 0.0,
+      "text": "Recovered after 230 years. Your Sees and bank notes are worthless."
+    },
+    "5": {
+      "years": 3,
+      "outcome": "survivor_half",
+      "cash_mult": 0.5,
+      "text": "Recovered after 3 years. Inflation halves your liquid wealth."
+    },
+    "6": {
+      "years": 1,
+      "outcome": "survivor_intact",
+      "cash_mult": 1.0,
+      "text": "Recovered after 1 year with your ship and fortune intact."
+    }
+  },
+  "r241_price_mult": {
+    "0": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1.5
+    ],
+    "10": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      2
+    ],
+    "15": [
+      1,
+      1,
+      1,
+      1,
+      1.5,
+      2
+    ],
+    "20": [
+      1,
+      1,
+      1,
+      1,
+      2,
+      3
+    ],
+    "25": [
+      1,
+      1,
+      1,
+      1.5,
+      2,
+      3
+    ],
+    "30": [
+      1,
+      1,
+      1,
+      2,
+      3,
+      3
+    ],
+    "40": [
+      1,
+      1,
+      1.5,
+      2,
+      3,
+      5
+    ],
+    "50": [
+      1,
+      1,
+      2,
+      3,
+      3,
+      5
+    ],
+    "60": [
+      1,
+      1.5,
+      2,
+      3,
+      5,
+      10
+    ],
+    "70": [
+      1,
+      2,
+      3,
+      3,
+      5,
+      10
+    ],
+    "100": [
+      2,
+      3,
+      5,
+      5,
+      10,
+      20
+    ]
+  },
+  "r242_cache_base": {
+    "Asteroids": 0,
+    "Craters": 1,
+    "Ruins": 1,
+    "Mining": 2,
+    "Orbit": 2,
+    "Rough": 2,
+    "Rural": 2,
+    "City": 3,
+    "Colony": 3,
+    "Industrial": 3,
+    "Scientific": 3,
+    "Military": 4,
+    "Slums": 4,
+    "Spaceport": 5,
+    "Space Station": 5,
+    "Gambling": 5,
+    "Palace": 5,
+    "Prison": 5
+  },
+  "r229d_search": {
+    "2": "e058",
+    "3": "HL",
+    "4": "EQPG",
+    "5": "EGM",
+    "6": "Q",
+    "7": "M",
+    "8": "BM",
+    "9": "B",
+    "10": "BQP",
+    "11": "HH",
+    "12": "NONE"
+  },
+  "trade_goods_by_area": {
+    "City": [
+      "electronics",
+      "luxury_goods",
+      "gems",
+      "stolen_art"
+    ],
+    "Colony": [
+      "ore",
+      "spices",
+      "rare_birds",
+      "electronics"
+    ],
+    "Gambling": [
+      "brandy",
+      "gems",
+      "stolen_art",
+      "forged_papers"
+    ],
+    "Industrial": [
+      "electronics",
+      "ore",
+      "ru",
+      "blueprints"
+    ],
+    "Mining": [
+      "ore",
+      "gems",
+      "radioactives",
+      "fu"
+    ],
+    "Rural": [
+      "spices",
+      "rare_birds",
+      "brandy",
+      "ore"
+    ],
+    "Scientific": [
+      "blueprints",
+      "radioactives",
+      "electronics",
+      "stasis_unit"
+    ],
+    "Slums": [
+      "brandy",
+      "forged_papers",
+      "stolen_art",
+      "sidearm"
+    ],
+    "Spaceport": [
+      "hc",
+      "fu",
+      "lsu",
+      "ru",
+      "luxury_goods"
+    ],
+    "Space Station": [
+      "hc",
+      "fu",
+      "lsu",
+      "ru",
+      "electronics",
+      "gems"
+    ],
+    "Palace": [
+      "luxury_goods",
+      "gems",
+      "stolen_art",
+      "rare_birds"
+    ],
+    "Military": [
+      "heavy_weapon",
+      "sidearm",
+      "utility_suit",
+      "fu"
+    ],
+    "Ruins": [
+      "relic",
+      "gems"
+    ],
+    "Craters": [
+      "ore",
+      "radioactives"
+    ],
+    "Rough": [
+      "ore",
+      "rare_birds"
+    ],
+    "Prison": [
+      "forged_papers"
+    ]
+  }
+}
