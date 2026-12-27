@@ -22,6 +22,8 @@ from .save_manager import BotStats
 
 STRATEGY_OPTIMIZED = "heuristic_v2"
 STRATEGY_RANDOM = "random_baseline"
+STRATEGY_DEADLINE = "heuristic_v3_deadline"
+STRATEGY_EXPLORE_RECRUIT = "heuristic_v4_explore_recruit"
 
 _MAJOR_CASTLES = frozenset({"1212", "0323", "1923"})
 _START_HEX_NAMES = {
@@ -118,6 +120,63 @@ def _recent_hex_history(state: GameState) -> tuple[Counter[str], dict[str, int],
     return hex_total_days, last_day_in_hex, stay_days, stay_refs
 
 
+def _explored_hexes(state: GameState, data: GameData) -> set[str]:
+    explored: set[str] = set()
+    for entry in state.log:
+        if entry.ref_id == "e001":
+            for name, hex_id in _START_HEX_NAMES.items():
+                if name in entry.message:
+                    explored.add(hex_id)
+                    break
+        if entry.ref_id not in ("r204", "r204c") or "->" not in entry.message:
+            continue
+        origin_text, destination_text = entry.message.split("->", 1)
+        origin = origin_text.rsplit(" ", 1)[-1]
+        destination = destination_text.split()[0].rstrip(".")
+        if origin in data.hex_map.hexes:
+            explored.add(origin)
+        if destination in data.hex_map.hexes:
+            explored.add(destination)
+    explored.add(state.current_hex)
+    return explored
+
+
+def _exploration_goal_hexes(state: GameState, data: GameData) -> list[str]:
+    if (
+        _is_holding_win_condition(state)
+        or state.has_any_item("trollskin")
+        or state.has_any_item("rocs_beak")
+    ):
+        return []
+
+    cur_info = data.hex_map.get(state.current_hex)
+    cur_mem = state.hex_memory.get(state.current_hex)
+    if (
+        cur_info.is_temple
+        and cur_mem
+        and cur_mem.offering_bonus_tomorrow > 0
+        and not cur_mem.temple_impure
+    ):
+        return [state.current_hex]
+
+    explored = _explored_hexes(state, data)
+    unexplored = [
+        hex_id
+        for hex_id, info in data.hex_map.hexes.items()
+        if not info.is_north_of_tragoth
+        and hex_id not in explored
+        and not (state.hex_memory.get(hex_id) and state.hex_memory[hex_id].banned_hex)
+    ]
+    recruitment_sites = [
+        hex_id
+        for hex_id in unexplored
+        if data.hex_map.get(hex_id).is_town or data.hex_map.get(hex_id).is_castle
+    ]
+    if recruitment_sites:
+        return recruitment_sites
+    return [hex_id for hex_id in unexplored if data.hex_map.get(hex_id).is_ruins]
+
+
 def _strategic_goal_hexes(
     state: GameState,
     data: GameData,
@@ -194,6 +253,8 @@ def _score_hex(
     dest_hex: str,
     hex_total_days: Counter[str] | None = None,
     last_day_in_hex: dict[str, int] | None = None,
+    strategic_goals: list[str] | None = None,
+    explored_hexes: set[str] | None = None,
 ) -> float:
     if hex_total_days is None or last_day_in_hex is None:
         hex_total_days, last_day_in_hex, _, _ = _recent_hex_history(state)
@@ -204,7 +265,9 @@ def _score_hex(
     prince_end = state.prince.current_endurance
     party_food_need, _mount_need = food_requirement(state, data)
 
-    goals = _strategic_goal_hexes(state, data, hex_total_days, last_day_in_hex)
+    goals = strategic_goals
+    if goals is None:
+        goals = _strategic_goal_hexes(state, data, hex_total_days, last_day_in_hex)
     min_dist = min((hex_distance(dest_hex, g) for g in goals), default=0)
     score = -min_dist * 4.0
 
@@ -223,6 +286,8 @@ def _score_hex(
     is_major_castle = dest_hex in _MAJOR_CASTLES or info.is_castle
     if visits == 0 and not info.is_north_of_tragoth and (info.is_settlement or info.is_ruins):
         score += 6.0
+    if explored_hexes is not None and dest_hex not in explored_hexes and not info.is_north_of_tragoth:
+        score += 3.0
     if gap < 6:
         score -= (6 - gap) * 3.0
     if visits >= 8 and not is_major_castle:
@@ -274,12 +339,44 @@ def _score_hex(
     return score
 
 
+def _exploration_recruitment_target(state: GameState) -> int:
+    if state.day >= state.max_days - 15:
+        return 1
+
+    daily_wages = sum(c.daily_wage for c in state.party if not c.is_dead and not c.is_prince)
+    target = 2
+    if state.gold >= max(35.0, (daily_wages + 3.0) * 3):
+        target = 3
+    if state.gold >= max(80.0, (daily_wages + 6.0) * 5):
+        target = 4
+    return target
+
+
+def _can_recruit(
+    state: GameState,
+    data: GameData,
+    enabled: list[str],
+    stay_days: int,
+    stay_refs: Counter[str],
+    target_party: int,
+) -> bool:
+    hire_limit = 1 if state.gold < 20 else 2
+    if "hire" not in enabled or stay_refs["r210"] >= hire_limit:
+        return False
+
+    info = data.hex_map.get(state.current_hex)
+    max_stay = 6 if state.current_hex in _MAJOR_CASTLES or info.is_castle else 4
+    living_count = sum(1 for character in state.party if not character.is_dead)
+    return stay_days < max_stay and living_count < target_party
+
+
 def _choose_action(
     state: GameState,
     data: GameData,
     enabled: list[str],
     stay_days: int | None = None,
     stay_refs: Counter[str] | None = None,
+    exploration_focus: bool = False,
 ) -> str:
     if stay_days is None or stay_refs is None:
         _, _, stay_days, stay_refs = _recent_hex_history(state)
@@ -310,7 +407,7 @@ def _choose_action(
     ):
         return "buy_food"
 
-    if "buy_clothes" in enabled and state.gold >= 15 and not mem.audience_banned:
+    if not exploration_focus and "buy_clothes" in enabled and state.gold >= 15 and not mem.audience_banned:
         return "buy_clothes"
 
     # 3. Urgent healing (don't camp indefinitely in town over minor scratches)
@@ -330,6 +427,22 @@ def _choose_action(
     if "search_cache" in enabled:
         return "search_cache"
 
+    if exploration_focus:
+        if mem.offering_bonus_tomorrow > 0 and cur_info.is_temple and not mem.temple_impure:
+            if "offering_rich" in enabled:
+                return "offering_rich"
+            if "offering" in enabled:
+                return "offering"
+        if _can_recruit(
+            state,
+            data,
+            enabled,
+            stay_days,
+            stay_refs,
+            _exploration_recruitment_target(state),
+        ):
+            return "hire"
+
     # 6. Escape north of Tragoth patrols early
     if cur_info.is_north_of_tragoth:
         for mode in ("travel:airborne", "travel:mounted", "travel:foot"):
@@ -342,6 +455,23 @@ def _choose_action(
             return "offering_rich"
         if "offering" in enabled:
             return "offering"
+
+    if exploration_focus:
+        if "offering_rich" in enabled and 18 <= state.gold < 380 and state.day < 55 and stay_refs["r212"] < 1:
+            return "offering_rich"
+        if "offering" in enabled and 5 <= state.gold < 18 and state.day < 50 and stay_refs["r212"] < 1:
+            return "offering"
+
+        is_castle = state.current_hex in _MAJOR_CASTLES or cur_info.is_castle
+        if "audience" in enabled and is_castle and prince_end >= 5 and stay_refs["r211"] < 1:
+            return "audience"
+        if "search_ruins" in enabled and prince_end >= 6 and stay_refs["r208"] < 1:
+            return "search_ruins"
+
+        for mode in ("travel:airborne", "travel:mounted", "travel:foot", "travel:raft"):
+            if mode in enabled:
+                return mode
+        return enabled[0]
 
     if stay_refs["r212"] < 2:
         if "offering_rich" in enabled and 18 <= state.gold < 380 and state.day < 55:
@@ -386,17 +516,40 @@ def _choose_hex(
     can_stop: bool,
     hex_total_days: Counter[str] | None = None,
     last_day_in_hex: dict[str, int] | None = None,
+    explore_unvisited: bool = False,
 ) -> dict[str, Any]:
     if not allowed:
         return {"type": "stop_travel"}
     if hex_total_days is None or last_day_in_hex is None:
         hex_total_days, last_day_in_hex, _, _ = _recent_hex_history(state)
 
+    exploration_goals = _exploration_goal_hexes(state, data) if explore_unvisited else []
+    strategic_goals = exploration_goals or None
+    cur_info = data.hex_map.get(state.current_hex)
+    cur_mem = state.hex_memory.get(state.current_hex)
+    is_exploring = (
+        explore_unvisited
+        and not _is_holding_win_condition(state)
+        and not state.has_any_item("trollskin")
+        and not state.has_any_item("rocs_beak")
+        and not (cur_info.is_temple and cur_mem and cur_mem.offering_bonus_tomorrow > 0)
+    )
+    explored_hexes = _explored_hexes(state, data) if is_exploring else None
+
+    def score(hex_id: str) -> float:
+        return _score_hex(
+            state,
+            data,
+            hex_id,
+            hex_total_days,
+            last_day_in_hex,
+            strategic_goals=strategic_goals,
+            explored_hexes=explored_hexes,
+        )
+
     # Never invoke stop_travel before moving at least 1 hex today
     effective_can_stop = can_stop and state.moved_today
 
-    cur_info = data.hex_map.get(state.current_hex)
-    cur_mem = state.hex_memory.get(state.current_hex)
     holding_win_item = _is_holding_win_condition(state)
     gap = state.day - last_day_in_hex.get(state.current_hex, -999)
 
@@ -410,16 +563,55 @@ def _choose_hex(
         if cur_info.is_ruins and state.prince.current_endurance >= 6:
             return {"type": "stop_travel"}
 
-    best = max(allowed, key=lambda h: _score_hex(state, data, h, hex_total_days, last_day_in_hex))
+    best = max(allowed, key=score)
     # Avoid voluntarily stepping backward off a fresh high-value tile when mid-travel stopping is allowed
     if (
         effective_can_stop
         and not holding_win_item
-        and _score_hex(state, data, best, hex_total_days, last_day_in_hex)
-        < _score_hex(state, data, state.current_hex, hex_total_days, last_day_in_hex) - 8.0
+        and score(best) < score(state.current_hex) - 8.0
     ):
         return {"type": "stop_travel"}
     return {"type": "move_hex", "hex_id": best}
+
+
+def _choose_deadline_action(
+    state: GameState,
+    data: GameData,
+    enabled: list[str],
+    stay_days: int,
+    stay_refs: Counter[str],
+) -> str:
+    crisis_start_day = max(1, state.max_days - 20)
+    in_crisis = (
+        state.day >= crisis_start_day
+        and state.gold < 250
+        and not _is_holding_win_condition(state)
+    )
+    if not in_crisis:
+        return _choose_action(state, data, enabled, stay_days, stay_refs)
+
+    if "search_ruins" in enabled and state.prince.current_endurance >= 5 and stay_refs["r208"] < 3:
+        return "search_ruins"
+    if (
+        "offering_rich" in enabled
+        and 18 <= state.gold < 380
+        and state.day < state.max_days - 2
+        and stay_refs["r212"] < 2
+    ):
+        return "offering_rich"
+    if (
+        "offering" in enabled
+        and 5 <= state.gold < 18
+        and state.day < state.max_days - 2
+        and stay_refs["r212"] < 2
+    ):
+        return "offering"
+
+    if "rest" in enabled and state.prince.current_endurance > 3:
+        non_rest_options = [option for option in enabled if option != "rest"]
+        if non_rest_options:
+            return _choose_action(state, data, non_rest_options, stay_days, stay_refs)
+    return _choose_action(state, data, enabled, stay_days, stay_refs)
 
 
 def _choose_event_choice(state: GameState, enabled: list[str]) -> str:
@@ -581,7 +773,18 @@ def choose_next_command(
     # Optimized heuristic policy
     hex_total_days, last_day_in_hex, stay_days, stay_refs = _recent_hex_history(state)
     if prompt.kind == "action":
-        return {"type": "action", "action_id": _choose_action(state, data, enabled, stay_days, stay_refs)}
+        if strategy == STRATEGY_DEADLINE:
+            action = _choose_deadline_action(state, data, enabled, stay_days, stay_refs)
+        else:
+            action = _choose_action(
+                state,
+                data,
+                enabled,
+                stay_days,
+                stay_refs,
+                exploration_focus=(strategy == STRATEGY_EXPLORE_RECRUIT),
+            )
+        return {"type": "action", "action_id": action}
     if prompt.kind == "hex_select":
         return _choose_hex(
             state,
@@ -590,6 +793,7 @@ def choose_next_command(
             can_stop=("stop" in enabled),
             hex_total_days=hex_total_days,
             last_day_in_hex=last_day_in_hex,
+            explore_unvisited=(strategy == STRATEGY_EXPLORE_RECRUIT),
         )
     if prompt.kind == "choice":
         return {"type": "event_choice", "choice_id": _choose_event_choice(state, enabled)}

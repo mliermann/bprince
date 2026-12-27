@@ -46,8 +46,8 @@ Dedicated `uv run` entry points run headless single-campaign traces (`watch`) or
 
 | Command | Project | Default Behavior | Supported Headless Options |
 | --- | --- | --- | --- |
-| `uv run bp-autoplay` | Barbarian Prince | Watches a single campaign (seed `1981`) | `--seed N`, `--strategy {heuristic_v2,random_baseline}`, `--delay SEC`, `--games N`, `--benchmark N`, `--reset-bot-stats` |
-| `uv run bp-benchmark` | Barbarian Prince | Benchmarks `25` headless campaigns | `--games N` / `--benchmark N`, `--seed N`, `--strategy {heuristic_v2,random_baseline}`, `--reset-bot-stats` |
+| `uv run bp-autoplay` | Barbarian Prince | Watches a single campaign (seed `1981`) | `--seed N`, `--strategy {heuristic_v2,heuristic_v3_deadline,heuristic_v4_explore_recruit,random_baseline}`, `--delay SEC`, `--games N`, `--benchmark N`, `--reset-bot-stats` |
+| `uv run bp-benchmark` | Barbarian Prince | Benchmarks `25` headless campaigns | `--games N` / `--benchmark N`, `--seed N`, `--strategy {heuristic_v2,heuristic_v3_deadline,heuristic_v4_explore_recruit,random_baseline}`, `--reset-bot-stats` |
 | `uv run ss-autoplay` | Star Smuggler | Benchmarks `25` Standard campaigns (`80` days) | `--games N`, `--seed N`, `--max-days N`, `--pattern {1..6,random}`, `--novice`, `--strategy {heuristic_v2,heuristic_v1,random_baseline}`, `--save-stats`, `--watch`, `--delay SEC` |
 | `uv run ss-autoplay-novice` | Star Smuggler | Benchmarks `25` Novice campaigns (`25,000 S` loan) | Same as `ss-autoplay` with `--novice` enabled by default (`--watch` supported) |
 | `uv run boardengine-autoplay` | BoardEngine | Benchmarks `packs/ashen_road` (`20` games) | `[pack_path]`, `--games N`, `--seed N`, `--strategy {heuristic,random}`, `--max-steps N`, `--save-stats` |

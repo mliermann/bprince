@@ -2,7 +2,9 @@
 
 **Module:** `src/barbarian_prince/app/autoplay.py`  
 **Persistent Stats:** `bot_stats.json` (managed by `SaveManager`, separate from human `profile.json`)  
-**Active Strategy:** `heuristic_v2` (compared against `random_baseline` and prior `heuristic_v1`)  
+**Default Strategy:** `heuristic_v2`
+**Experimental Strategy:** `heuristic_v3_deadline` (opt-in; benchmark results are not yet conclusive)
+**Exploration Strategy:** `heuristic_v4_explore_recruit` (opt-in; exploration/recruitment focused)
 **Entry Points:** Title Screen (`AUTOPLAY WATCH (BOT)`), In-Game HUD (`Auto`/`Pause`, hotkey `B`, speed `[` / `]`), CLI (`--autoplay`, `--benchmark N`, `--strategy`, `--delay`, `--reset-bot-stats`)
 
 ---
@@ -37,7 +39,7 @@
 ### CLI (`src/barbarian_prince/tools/cli.py`)
 - `--autoplay` — watch a single campaign step by step in the terminal (`--delay` controls pacing).
 - `--benchmark N` — run `N` headless seeded campaigns and print aggregate win rate, day/gold stats, and victory/defeat reason breakdowns.
-- `--strategy {heuristic_v2,random_baseline}` — choose between the optimized heuristic agent and the unoptimized baseline.
+- `--strategy {heuristic_v2,heuristic_v3_deadline,heuristic_v4_explore_recruit,random_baseline}` — choose a strategy. `heuristic_v2` remains the default.
 - `--reset-bot-stats` — clear persisted `bot_stats.json`.
 
 ---
@@ -128,6 +130,28 @@ Measured headlessly via `run_benchmark(num_games=500, start_seed=1)` on the exac
 ## 5. Known Limitations & Future Improvements
 
 1. **Expectimax / Monte Carlo Rollouts:** Single-turn greedy heuristics miss multi-day value chains (such as deliberately saving cash for a castle audience bribe right before Week 9 or taking calculated risks when behind schedule).
-2. **Dynamic Deadline Aggression:** Around Day 50+, a bot far below `500 gp` should shift toward higher-variance ruin/temple plays rather than conservative healing.
+2. **Dynamic Deadline Aggression:** An opt-in prototype, `heuristic_v3_deadline`, applies a last-20-days risk-taking policy when the bot has less than 250 gp and no active alternate-victory route. Its matched 200-seed comparison did not improve win count, so it is experimental rather than the default.
 3. **Follower Composition & Wage Optimization:** Current hiring caps party size at 3 without evaluating role synergy (e.g., prioritizing guides, clerics, magic users, or mounts over generic guardsmen) or dismissing expensive low-value followers when broke.
 4. **Spectre / Headsman Mitigation:** `e082` (32 defeats) and `e061` (26 defeats) account for ~12% of all losses; routing away from known law/constabulary triggers when wanted and carrying cheap sacrificial followers or magic counters would further lift win rate.
+5. **Exploration & Recruitment:** The opt-in `heuristic_v4_explore_recruit` targets unexplored southern settlements/castles (then ruins), favors novel safe hexes, and recruits up to four living party members when the treasury can support the wage burden. It retains emergency, cache, and victory priorities but is not the default.
+
+## 6. 200-Seed No-Heuristic Experiment
+
+A fresh matched-seed experiment ran `random_baseline` for seeds `1..200`, then compared `heuristic_v2` and the experimental deadline policy on the same seed range. The no-heuristic policy achieved 1/200 wins (0.5%); `heuristic_v2` achieved 9/200 (4.5%). The experiment also found that 45 of 49 `heuristic_v2` wolf-pack combats (`e075`) ended in Prince death, while 49 games timed out at Day 70; 28 of those timeouts ended with no gold.
+
+The random policy is unscored, but not a mathematically uniform draw over all commands: it excludes `buy_food`/`buy_clothes` in action prompts and chooses a legal move 85% of the time when movement is available. Full setup, outcomes, policy comparison, and limitations are documented in [AUTOPLAY_ANALYSIS_200.md](./AUTOPLAY_ANALYSIS_200.md); the per-seed random-baseline data is [AUTOPLAY_RANDOM_BASELINE_200.csv](./AUTOPLAY_RANDOM_BASELINE_200.csv).
+
+## 7. Exploration & Recruitment Strategy
+
+`heuristic_v4_explore_recruit` is an opt-in variant using the same event, combat, upkeep, and terrain-risk policies as `heuristic_v2`.
+
+- **Explore new territory:** Derive visited hexes from the start event and every logged road/foot travel step, including intermediate hexes. Prefer unexplored southern towns/castles as goals, then unexplored ruins; otherwise fall back to the existing strategic goals. Unexplored southern move candidates also receive a modest novelty bonus, while existing Tragoth, road, terrain, and banned-hex scoring remains in force.
+- **Recruit deliberately:** Preserve free sales, food, urgent healing, cache recovery, special-victory routes, and active temple bonuses. At a hire-enabled location, recruit before optional local actions while below a party target of 2 by default, 3 once gold and current wages provide a buffer, or 4 at higher reserves. A broke party may try once per stop because the hire table includes no-cost followers; funded parties may try twice. Recruitment stops in the final 15 days.
+- **Avoid settlement camping:** After recruitment, allow one eligible temple offering, one castle audience, or one ruins search before traveling on. Routine news, clothes purchases, and repeat local actions are skipped to keep exploration moving.
+
+The 200-seed matched comparison and limitations are recorded in [AUTOPLAY_ANALYSIS_200.md](./AUTOPLAY_ANALYSIS_200.md). Run it explicitly with:
+
+```bash
+uv run bp-benchmark --games 200 --seed 1 --strategy heuristic_v4_explore_recruit
+uv run bp-autoplay --seed 1 --strategy heuristic_v4_explore_recruit --delay 0.1
+```

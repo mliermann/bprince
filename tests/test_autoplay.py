@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 from barbarian_prince.app.autoplay import (
+    STRATEGY_DEADLINE,
+    STRATEGY_EXPLORE_RECRUIT,
     STRATEGY_OPTIMIZED,
     STRATEGY_RANDOM,
     choose_next_command,
@@ -17,6 +19,7 @@ from barbarian_prince.app.session import GameSession
 from barbarian_prince.engine.engine import GameEngine
 from barbarian_prince.engine.state import (
     CombatState,
+    Character,
     EnemyUnit,
     Item,
     Prompt,
@@ -221,6 +224,125 @@ class TestAutoplayTactics(unittest.TestCase):
         state.pending_prompt = _make_prompt("combat", ["fight_round", "escape"])
         cmd = choose_next_command(state, self.data, strategy=STRATEGY_OPTIMIZED)
         self.assertEqual(cmd, {"type": "combat", "choice_id": "escape"})
+
+    def test_deadline_strategy_searches_ruins_when_behind(self) -> None:
+        state = self.engine.new_game(seed=1)
+        state.day = 50
+        state.gold = 100.0
+        state.pending_prompt = _make_prompt("action", ["travel:foot", "search_ruins"])
+
+        cmd = choose_next_command(state, self.data, strategy=STRATEGY_DEADLINE)
+
+        self.assertEqual(cmd, {"type": "action", "action_id": "search_ruins"})
+
+    def test_deadline_strategy_skips_nonurgent_rest_but_keeps_urgent_rest(self) -> None:
+        state = self.engine.new_game(seed=1)
+        state.day = 50
+        state.gold = 0.0
+        state.prince.normal_wounds = 3
+        state.pending_prompt = _make_prompt("action", ["rest", "travel:foot"])
+
+        cmd = choose_next_command(state, self.data, strategy=STRATEGY_DEADLINE)
+
+        self.assertEqual(cmd, {"type": "action", "action_id": "travel:foot"})
+
+        state.prince.normal_wounds = 6
+        cmd = choose_next_command(state, self.data, strategy=STRATEGY_DEADLINE)
+        self.assertEqual(cmd, {"type": "action", "action_id": "rest"})
+
+    def test_deadline_strategy_is_selectable_in_benchmark_cli(self) -> None:
+        import contextlib
+        import io
+        from unittest.mock import patch
+        from barbarian_prince.tools import cli as bp_cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            orig_init = GameSession.__init__
+
+            def patched_init(self_sess: GameSession, save_dir: Path | None = None) -> None:
+                orig_init(self_sess, save_dir=Path(tmp))
+
+            with patch.object(GameSession, "__init__", patched_init):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    bp_cli.main_benchmark(["--games", "2", "--seed", "1", "--strategy", STRATEGY_DEADLINE])
+
+        self.assertIn("AUTOPLAY BOT STATS (heuristic_v3_deadline)", output.getvalue())
+        self.assertIn("Games: 2", output.getvalue())
+
+    def test_explore_recruit_strategy_prefers_unvisited_hex(self) -> None:
+        from barbarian_prince.engine.state import LogEntry
+
+        state = self.engine.new_game(seed=1)
+        state.current_hex = "1008"
+        state.day = 3
+        state.moved_today = True
+        state.log = [
+            LogEntry(day=1, category="info", message="Adventure begins near Briga.", ref_id="e001"),
+            LogEntry(day=2, category="info", message="Traveled 1008 -> 1109 (farmland).", ref_id="r204"),
+        ]
+        state.pending_prompt = _make_prompt("hex_select", [], allowed_hexes=["1109", "1009"])
+
+        cmd = choose_next_command(state, self.data, strategy=STRATEGY_EXPLORE_RECRUIT)
+
+        self.assertEqual(cmd, {"type": "move_hex", "hex_id": "1009"})
+
+    def test_explore_recruit_strategy_recruits_a_fourth_party_member(self) -> None:
+        state = self.engine.new_game(seed=1)
+        state.current_hex = "1009"
+        state.day = 10
+        state.gold = 100.0
+        state.party.extend(
+            [
+                Character(id="hire-test-1", name="Guard A", combat_skill=3, max_endurance=4),
+                Character(id="hire-test-2", name="Guard B", combat_skill=3, max_endurance=4),
+            ]
+        )
+        state.pending_prompt = _make_prompt("action", ["travel:foot", "hire", "audience"])
+
+        explore_cmd = choose_next_command(state, self.data, strategy=STRATEGY_EXPLORE_RECRUIT)
+        optimized_cmd = choose_next_command(state, self.data, strategy=STRATEGY_OPTIMIZED)
+
+        self.assertEqual(explore_cmd, {"type": "action", "action_id": "hire"})
+        self.assertEqual(optimized_cmd, {"type": "action", "action_id": "audience"})
+
+    def test_explore_recruit_strategy_tries_for_a_free_follower_before_leaving(self) -> None:
+        from barbarian_prince.engine.state import LogEntry
+
+        state = self.engine.new_game(seed=1)
+        state.pending_prompt = _make_prompt("action", ["travel:foot", "hire"])
+
+        explore_cmd = choose_next_command(state, self.data, strategy=STRATEGY_EXPLORE_RECRUIT)
+        optimized_cmd = choose_next_command(state, self.data, strategy=STRATEGY_OPTIMIZED)
+
+        self.assertEqual(explore_cmd, {"type": "action", "action_id": "hire"})
+        self.assertEqual(optimized_cmd, {"type": "action", "action_id": "travel:foot"})
+
+        state.log.append(LogEntry(day=state.day, category="event", message="No follower available.", ref_id="r210"))
+        capped_cmd = choose_next_command(state, self.data, strategy=STRATEGY_EXPLORE_RECRUIT)
+        self.assertEqual(capped_cmd, {"type": "action", "action_id": "travel:foot"})
+
+    def test_explore_recruit_strategy_is_selectable_in_benchmark_cli(self) -> None:
+        import contextlib
+        import io
+        from unittest.mock import patch
+        from barbarian_prince.tools import cli as bp_cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            orig_init = GameSession.__init__
+
+            def patched_init(self_sess: GameSession, save_dir: Path | None = None) -> None:
+                orig_init(self_sess, save_dir=Path(tmp))
+
+            with patch.object(GameSession, "__init__", patched_init):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    bp_cli.main_benchmark(
+                        ["--games", "2", "--seed", "1", "--strategy", STRATEGY_EXPLORE_RECRUIT]
+                    )
+
+        self.assertIn("AUTOPLAY BOT STATS (heuristic_v4_explore_recruit)", output.getvalue())
+        self.assertIn("Games: 2", output.getvalue())
 
     def test_benchmark_runs_cleanly_for_both_strategies(self) -> None:
         opt = run_benchmark(num_games=10, start_seed=100, strategy=STRATEGY_OPTIMIZED)

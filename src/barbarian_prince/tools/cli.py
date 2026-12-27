@@ -6,6 +6,8 @@ import argparse
 import time
 
 from ..app.autoplay import (
+    STRATEGY_DEADLINE,
+    STRATEGY_EXPLORE_RECRUIT,
     STRATEGY_OPTIMIZED,
     STRATEGY_RANDOM,
     choose_next_command,
@@ -46,7 +48,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument(
         "--strategy",
-        choices=(STRATEGY_OPTIMIZED, STRATEGY_RANDOM),
+        choices=(STRATEGY_OPTIMIZED, STRATEGY_DEADLINE, STRATEGY_EXPLORE_RECRUIT, STRATEGY_RANDOM),
         default=STRATEGY_OPTIMIZED,
         help="Autoplay decision strategy",
     )
