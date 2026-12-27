@@ -70,7 +70,7 @@ GAME STATE → Board[45 tiles, reveal, rotation, path edges, special area] + Rol
 
 Every physical card has exactly one owner/location/state. An unexplored tile is not revealed on failed entry. A denizen cannot be both companion and independent. Turn counters are based on full eligible turns, not raw action count. Win detection must account for forced encounters, rescues, delayed exit and Castle occupancy.
 # 9. Verification risks and authoritative questions
-The scan contains imperfect OCR on some card faces. Before implementing exact values, manually verify every role card against pp. 12–14, especially Witch outcome text, blessing/potion/ring effects, the Grail bonus and precise Tower escape text. The main rules are insufficient by themselves to reconstruct all card effects.
+The initial manual OCR pass and mechanics index for the five Knight cards and 32 small-deck faces is documented in [the card OCR review](./mystic-wood-card-ocr-review.md). The user confirmed the Witch's middle approach band as 3–4; Guyon's pencil annotation is not authoritative card text. Verify any remaining effect timing against the rules during implementation. The large map-card path masks and counts on pp. 15–30 remain unverified and must be cataloged separately.
 
 The source uses era-specific wording in the King succession rules. Implement the named Knight-specific permissions as stated, rather than inferring player identity or demographics.
 

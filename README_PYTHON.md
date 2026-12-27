@@ -26,6 +26,39 @@ uv run python scripts/generate_assets.py   # Regenerate flat-top procedural PNG 
 uv run pytest                              # Run unit, invariant & fuzz tests
 ```
 
+## Mystic Wood playable prototype
+
+Mystic Wood now has a source-reviewed small-card catalog, headless rules
+transitions, seeded bot autoplay, and an Arcade board client. Start the UI and
+select 0–4 human seats (0 starts an all-bot game):
+
+```bash
+uv run mystic-wood
+# or
+uv run python -m mystic_wood
+```
+
+Run headless seeded autoplay and print a JSON result (a turn-limit result is
+not a win):
+
+```bash
+uv run mystic-wood --headless --seed 42 --games 20 --players 3 --profile seeker
+uv run pytest tests/test_mystic_wood_headless.py
+```
+
+The five profiles (`quest`, `seeker`, `cautious`, `challenger`, `cooperator`,
+`random`) are shared by bot seats in a game. `P` pauses the Arcade client;
+`+`/`-` change autoplay speed. See [the Mystic Wood prototype guide](docs/mystic-wood-prototype.md)
+for controls, custom artwork filenames, and known gameplay limitations.
+
+**Prototype/source-verification boundary:** the 9×5 board is currently
+procedural, with four-way paths and randomly placed special-area labels. It is
+not the canonical tile layout. The card catalog is transcribed from the OCR
+review, but full encounter choices, spell effects, special-area rules, quest
+victories, saving/replay, and canonical map masks remain incomplete. The UI and
+headless runner are for exercising the prototype, not a claim of rules-complete
+play.
+
 Without `uv` or external packages installed, the engine test suite and data validator also run with standard library Python 3.11:
 
 ```bash

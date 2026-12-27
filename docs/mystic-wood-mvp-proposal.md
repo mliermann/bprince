@@ -4,6 +4,14 @@
 **Implementation:** New Python rules engine and Arcade client; no BoardEngine dependency  
 **Primary source of requirements:** the repository's [Mystic Wood rules and system notes](../Mystic_Wood_Rules_and_System_Design.md) and [agent design prompt](../Mystic_Wood_Agent_Design_Prompt.md)
 
+> **Implementation update:** a playable development prototype is now available
+> via `uv run mystic-wood` and `uv run mystic-wood --headless`. It does not yet
+> satisfy the complete-MVP definition below: map topology uses a clearly
+> provisional all-paths layout, and quest victories, exact spell/special-area
+> effects, full encounter decisions, and save/replay are outstanding. See
+> [mystic-wood-prototype.md](./mystic-wood-prototype.md) for what currently
+> works and how to run it. The wireframe and test matrix remain the target.
+
 ## 1. Executive proposal
 
 Build Mystic Wood as a self-contained, deterministic Python game with a headless rules engine, configurable automated players, and a local Arcade interface. Keep the rules engine independent of Arcade so exactly the same rules and state transitions run in desktop play, command-line games, autoplay, and tests.
@@ -172,7 +180,7 @@ Encode the source-defined priority order as data and test it pairwise. When a ti
 
 ### Rule-source discipline
 
-Before coding card values, produce a reviewed card-catalog checklist. For every card and special tile, record its source location, transcribed mechanics, verification status, and tests. The supplied notes identify OCR questions (including specific card effects and escape text); resolve these directly from the supplied source before implementation. Do not bundle scans or card art in the application.
+Before coding card values, produce a reviewed card-catalog checklist. For every card and special tile, record its source location, transcribed mechanics, verification status, and tests. The initial OCR review of the five Knights and 32 small-deck faces is in [mystic-wood-card-ocr-review.md](./mystic-wood-card-ocr-review.md); map-card path data remains a separate verification task. Resolve any remaining source questions before implementation. Do not bundle scans or card art in the application.
 
 ## 5. Headless game and autoplay
 
