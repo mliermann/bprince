@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -90,6 +91,12 @@ class GameData:
         if meta and meta.get("text"):
             return str(meta["text"])
         return ""
+
+    def event_image_path(self, event_id: str) -> Path | None:
+        if re.fullmatch(r"[A-Za-z0-9_-]+", event_id) is None or event_id not in self.events:
+            return None
+        path = self.data_dir / "event_images" / f"{event_id}.png"
+        return path if path.is_file() else None
 
     def equipment_meta(self, item_id: str) -> dict[str, Any]:
         eq = self.tables.get("r236_equipment", {})

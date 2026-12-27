@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
 from typing import Any
 
 from ...app.autoplay import choose_bot_action
@@ -30,6 +31,17 @@ class MainGameView:
         self._option_rects: list[tuple[tuple[float, float, float, float], str]] = []
         self._nav_rects: list[tuple[tuple[float, float, float, float], str]] = []
         self._tab_rects: list[tuple[tuple[float, float, float, float], str]] = []
+        self._event_image_textures: dict[Path, Any] = {}
+
+    def _event_image(self, event_id: str | None) -> tuple[Path, Any] | None:
+        if event_id is None:
+            return None
+        image_path = self.session.data.event_image_path(event_id)
+        if image_path is None:
+            return None
+        if image_path not in self._event_image_textures:
+            self._event_image_textures[image_path] = self._arcade.load_texture(str(image_path))
+        return image_path, self._event_image_textures[image_path]
 
     def _run_action(self, action_id: str, view: Any) -> None:
         st = self.session.state
@@ -176,9 +188,36 @@ class MainGameView:
                 arcade.draw_lbwh_rectangle_filled(card_x, hdr_y, card_w, hdr_h, theme.BG_CARD_HEADER)
                 arcade.draw_text(pr.title[:48], card_x + 14, hdr_y + 15, theme.TEXT_BRASS, 14, bold=True)
 
-                # Explicit WHAT JUST HAPPENED recap band
+                opts = pr.options[:8]
+                opt_h = 34
+                gap = 6
+                event_image = parent._event_image(pr.event_id)
                 recap_h = 62
                 recap_y = hdr_y - recap_h - 8
+                body_floor_y = card_y + 260
+                if event_image is not None:
+                    option_top_y = card_y + 14 + max(0, len(opts) - 1) * (opt_h + gap)
+                    body_floor_y = option_top_y + opt_h + 12
+                    available_image_h = hdr_y - body_floor_y - 141
+                    if available_image_h < 72:
+                        opt_h = 31
+                        gap = 5
+                        option_top_y = card_y + 14 + max(0, len(opts) - 1) * (opt_h + gap)
+                        body_floor_y = option_top_y + opt_h + 12
+                        available_image_h = hdr_y - body_floor_y - 126
+                    image_h = min((card_w - 28) * 9 / 16, max(0.0, available_image_h))
+                    if image_h > 0:
+                        image_w = image_h * 16 / 9
+                        image_x = card_x + (card_w - image_w) * 0.5
+                        image_top = hdr_y - 8
+                        image_bottom = image_top - image_h
+                        arcade.draw_texture_rect(
+                            event_image[1],
+                            arcade.LRBT(image_x, image_x + image_w, image_bottom, image_top),
+                        )
+                        recap_y = image_bottom - 8 - recap_h
+
+                # Explicit WHAT JUST HAPPENED recap band
                 arcade.draw_lbwh_rectangle_filled(card_x + 10, recap_y, card_w - 20, recap_h, theme.BG_RECAP)
                 arcade.draw_lbwh_rectangle_outline(card_x + 10, recap_y, card_w - 20, recap_h, theme.BORDER_ACCENT, 1.2)
                 arcade.draw_text("WHAT JUST HAPPENED:", card_x + 18, recap_y + recap_h - 17, theme.TEXT_DARK, 9, bold=True)
@@ -190,9 +229,10 @@ class MainGameView:
 
                 # Prompt body
                 body_y = recap_y - 18
+                body_chars = max(32, int((card_w - 34) / 6.9))
                 for para in pr.body.split("\n"):
-                    for ln in textwrap.wrap(para, width=max(32, int((card_w - 34) / 6.9))) or [""]:
-                        if body_y < card_y + 260:
+                    for ln in textwrap.wrap(para, width=body_chars) or [""]:
+                        if body_y < body_floor_y:
                             break
                         arcade.draw_text(ln, card_x + 14, body_y, theme.TEXT_DARK, 11)
                         body_y -= 15
@@ -204,9 +244,6 @@ class MainGameView:
                     arcade.draw_text(badge, card_x + 14, card_y + card_h - 120 - 62, theme.TEXT_CARD_MUTED, 9)
 
                 # Options list (bottom-anchored cleanly so zero overlap)
-                opts = pr.options[:8]
-                opt_h = 34
-                gap = 6
                 oy = card_y + 14 + (len(opts) - 1) * (opt_h + gap)
                 for idx, opt in enumerate(opts, start=1):
                     rect = (card_x + 12, oy, card_w - 24, opt_h)

@@ -95,6 +95,10 @@ uv run boardengine play packs/ashen_road --seed 1
 uv run boardengine-ui
 ```
 
+### Event Images
+
+Each catalog event has a monochrome, text-based illustration placeholder shown in its event card. The per-game image directories, ID naming rules, and regeneration command are documented in [`docs/event-image-placeholders.md`](docs/event-image-placeholders.md).
+
 ---
 
 ## Running Tests (Standard Library / `pytest`)

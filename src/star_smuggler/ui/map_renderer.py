@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
+
+from game_assets import ImageResourceCatalog
 
 from ..engine.data_loader import GameData
 from ..engine.sector import legal_hyperjumps, legal_local_moves, system_adjacency
@@ -71,6 +75,46 @@ def _circle_intersects_rect(cx: float, cy: float, r: float, box: tuple[float, fl
     nx = max(box[0], min(cx, box[2]))
     ny = max(box[1], min(cy, box[3]))
     return ((cx - nx) ** 2 + (cy - ny) ** 2) < ((r + 2.0) ** 2)
+
+
+@lru_cache(maxsize=1)
+def _default_image_resources() -> ImageResourceCatalog:
+    return ImageResourceCatalog("star_smuggler")
+
+
+@lru_cache(maxsize=128)
+def _load_image_texture(path: str) -> Any:
+    import arcade  # noqa: PLC0415
+
+    return arcade.load_texture(path)
+
+
+def _draw_image(
+    arcade: Any,
+    path: Path,
+    center_x: float,
+    center_y: float,
+    width: float,
+    height: float,
+) -> None:
+    texture = _load_image_texture(str(path))
+    arcade.draw_texture_rect(
+        texture,
+        arcade.LRBT(
+            center_x - width / 2,
+            center_x + width / 2,
+            center_y - height / 2,
+            center_y + height / 2,
+        ),
+    )
+
+
+def _resolve_image(resources: ImageResourceCatalog, *keys: str) -> Path | None:
+    for key in keys:
+        path = resources.resolve(key)
+        if path is not None:
+            return path
+    return None
 
 
 def _relax_positions(
@@ -353,18 +397,23 @@ def draw_map(
     data: GameData,
     tab: str,
     rect: tuple[float, float, float, float],
+    image_resources: ImageResourceCatalog | None = None,
 ) -> list[MapNodeHit]:
     """Draw the active map tab via Arcade and return hit targets for click handling."""
     import arcade  # noqa: PLC0415
 
     rx, ry, rw, rh = rect
+    resources = image_resources or _default_image_resources()
+    background_path = resources.resolve(f"background.{tab}")
     arcade.draw_lbwh_rectangle_filled(rx, ry, rw, rh, theme.BG_PANEL)
+    if background_path is not None:
+        _draw_image(arcade, background_path, rx + rw / 2, ry + rh / 2, rw, rh)
     arcade.draw_lbwh_rectangle_outline(rx, ry, rw, rh, theme.BORDER_SUBTLE, 2)
 
     hits, edges = compute_map_hits(state, data, tab, rect)
 
     # Subtle planetary backdrop disc on Surface tab
-    if tab == "surface":
+    if tab == "surface" and background_path is None:
         cx, cy = rx + rw * 0.5, ry + rh * 0.5
         rad = min(rw, rh) * 0.40
         arcade.draw_circle_filled(cx, cy, rad, (22, 34, 52))
@@ -382,8 +431,19 @@ def draw_map(
             is_wanted = h.node_id in state.wanted_systems
             fill = theme.TEXT_BRASS if is_cur else ((92, 42, 42) if is_wanted else (34, 52, 78))
             ring = theme.TEXT_CYAN if h.action_id else theme.BORDER_SUBTLE
-            arcade.draw_circle_filled(h.screen_x, h.screen_y, h.radius, fill)
+            system_tile = _resolve_image(
+                resources,
+                f"tile.system.{h.node_id}",
+                "tile.system.default",
+            )
+            if system_tile is None:
+                arcade.draw_circle_filled(h.screen_x, h.screen_y, h.radius, fill)
+            else:
+                _draw_image(arcade, system_tile, h.screen_x, h.screen_y, h.radius * 2, h.radius * 2)
             arcade.draw_circle_outline(h.screen_x, h.screen_y, h.radius, ring, 3 if (is_cur or h.action_id) else 1.5)
+            duke_token = resources.resolve("token.duke") if is_cur else None
+            if duke_token is not None:
+                _draw_image(arcade, duke_token, h.screen_x + h.radius * 0.48, h.screen_y + h.radius * 0.48, 16, 16)
             arcade.draw_text(
                 f"W{sinfo.wealth} T{sinfo.tech}",
                 h.screen_x,
@@ -408,7 +468,15 @@ def draw_map(
             is_cur = h.node_id == state.current_node
             is_ship = h.node_id == state.ship_location
             col = theme.ACCESS_COLORS.get(node.access, theme.TEXT_LIGHT)
-            arcade.draw_circle_filled(h.screen_x, h.screen_y, h.radius, col if is_cur else (28, 42, 64))
+            node_tile = _resolve_image(
+                resources,
+                f"tile.node.{h.node_id}",
+                "tile.node.default",
+            )
+            if node_tile is None:
+                arcade.draw_circle_filled(h.screen_x, h.screen_y, h.radius, col if is_cur else (28, 42, 64))
+            else:
+                _draw_image(arcade, node_tile, h.screen_x, h.screen_y, h.radius * 2, h.radius * 2)
             ring = theme.TEXT_BRASS if is_ship else (theme.TEXT_CYAN if h.action_id else col)
             arcade.draw_circle_outline(h.screen_x, h.screen_y, h.radius, ring, 3 if (is_cur or h.action_id) else 1.8)
             bx1, by1, bx2, by2 = h.label_bbox()
@@ -422,8 +490,16 @@ def draw_map(
                 anchor_x=h.label_anchor_x,
                 bold=is_cur,
             )
-            if is_cur:
+            duke_token = resources.resolve("token.duke") if is_cur else None
+            ship_token = resources.resolve("token.ship") if is_ship else None
+            if duke_token is not None:
+                duke_x = h.screen_x - 7 if is_ship and ship_token is not None else h.screen_x
+                _draw_image(arcade, duke_token, duke_x, h.screen_y, 18, 18)
+            if ship_token is not None:
+                ship_x = h.screen_x + 7 if is_cur and duke_token is not None else h.screen_x
+                _draw_image(arcade, ship_token, ship_x, h.screen_y, 18, 18)
+            if is_cur and duke_token is None:
                 arcade.draw_text("DUKE", h.screen_x, h.screen_y - 4, theme.BG_VOID, 8, anchor_x="center", bold=True)
-            elif is_ship:
+            elif is_ship and ship_token is None:
                 arcade.draw_text("SHIP", h.screen_x, h.screen_y - 4, theme.TEXT_BRASS, 8, anchor_x="center", bold=True)
     return hits

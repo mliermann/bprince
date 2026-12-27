@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ class GameData:
     treasure_table: dict[str, Any]
     action_tables: dict[str, Any]
     events_catalog: dict[str, Any]
+    event_images_dir: Path
 
     def event_meta(self, event_id: str) -> dict[str, Any]:
         return self.events_catalog.get("events", {}).get(event_id, {"title": event_id, "text": f"Event {event_id}."})
@@ -31,6 +33,14 @@ class GameData:
 
     def event_text(self, event_id: str) -> str:
         return str(self.event_meta(event_id).get("text", f"Event {event_id}."))
+
+    def event_image_path(self, event_id: str) -> Path | None:
+        if re.fullmatch(r"[A-Za-z0-9_-]+", event_id) is None:
+            return None
+        if event_id not in self.events_catalog.get("events", {}):
+            return None
+        path = self.event_images_dir / f"{event_id}.png"
+        return path if path.is_file() else None
 
 
 def load_game_data(data_dir: Path | None = None) -> GameData:
@@ -81,4 +91,5 @@ def load_game_data(data_dir: Path | None = None) -> GameData:
         treasure_table=treasure_table,
         action_tables=action_tables,
         events_catalog=events_catalog,
+        event_images_dir=base / "barbarian_prince" / "event_images",
     )

@@ -80,6 +80,7 @@ class MainGameView(arcade.View):
         self._keys_held: set[int] = set()
         self._buttons: list[_Btn] = []
         self._log_box_rect: tuple[float, float, float, float] | None = None
+        self._event_image_textures: dict[Path, arcade.Texture] = {}
         self._license_text = self._load_license()
         self._refresh_headline_from_recent()
         self._center_on_prince(snap=True)
@@ -121,11 +122,18 @@ class MainGameView(arcade.View):
         card_x = panel_x + 14
         card_w = panel_w - 28
         avail_h = h - theme.TOP_BAR_H
-        # Give the upper narrative/outcome/buttons card generous height (72%)
-        card_h = max(410.0, avail_h * 0.72)
         card_top = avail_h - 10
+        card_h = max(410.0, card_top - 178.0)
         card_y = card_top - card_h
         return card_x, card_y, card_w, card_h
+
+    def _event_image_texture(self, event_id: str) -> arcade.Texture | None:
+        image_path = self.session.engine.data.event_image_path(event_id)
+        if image_path is None:
+            return None
+        if image_path not in self._event_image_textures:
+            self._event_image_textures[image_path] = arcade.load_texture(str(image_path))
+        return self._event_image_textures[image_path]
 
     def on_show_view(self) -> None:
         arcade.set_background_color(theme.BG_VOID)
@@ -299,41 +307,83 @@ class MainGameView(arcade.View):
             arcade.draw_line(inner_x, cursor_y, card_x + card_w - 14, cursor_y, theme.GOLD_MUTED, 1)
             cursor_y -= 8
 
-        # 2. Build flowing vertical lines inside [text_floor_y + 8 .. cursor_y]
-        content_h = max(40.0, cursor_y - (text_floor_y + 8))
         line_h = 16.0
-        max_visible = max(3, int(content_h // line_h))
+        content_h = max(40.0, cursor_y - (text_floor_y + 8))
+        event_texture = self._event_image_texture(prompt.ref_id) if prompt and prompt.ref_id else None
+        # 2. Build flowing vertical lines inside [text_floor_y + 8 .. cursor_y]
 
-        # Collect styled rows: (text, color, bold, bar_color | None, section_bg | None)
-        rows: list[tuple[str, tuple[int, int, int], bool, tuple[int, int, int] | None]] = []
+        prompt_rows: list[tuple[str, tuple[int, int, int], bool, tuple[int, int, int] | None]] = []
 
         if prompt and prompt.text.strip():
             for ln in _wrap_lines(prompt.text.strip(), chars_per_line):
-                rows.append((ln, theme.INK_DARK, False, None))
+                prompt_rows.append((ln, theme.INK_DARK, False, None))
 
         # 3. Explicit "WHAT JUST HAPPENED" section right below prompt text
+        outcome_rows: list[tuple[str, tuple[int, int, int], bool, tuple[int, int, int] | None]] = []
         recent_entries: list[LogEntry] = state.recent_events or []
         narrative_recent = [e for e in recent_entries if e.category != "dice"]
         if not narrative_recent and state.log:
             narrative_recent = [e for e in state.log[-4:] if e.category != "dice"]
 
         if narrative_recent or state.last_rolls:
-            if rows:
-                rows.append(("", theme.INK_MUTED, False, None))
-            rows.append(("WHAT JUST HAPPENED:", theme.WALNUT_DARK, True, theme.GOLD_MUTED))
+            if prompt_rows:
+                outcome_rows.append(("", theme.INK_MUTED, False, None))
+            outcome_rows.append(("WHAT JUST HAPPENED:", theme.WALNUT_DARK, True, theme.GOLD_MUTED))
             for entry in narrative_recent[-7:]:
                 prefix = f"[{entry.ref_id}] " if entry.ref_id else ""
                 accent = theme.CATEGORY_COLORS.get(entry.category, theme.INK_MUTED)
                 wrapped = _wrap_lines(f"{prefix}{entry.message}", chars_per_line - 2)
                 for w_line in wrapped:
-                    rows.append((w_line, theme.INK_DARK if entry.category != "errata" else theme.SLATE_BLUE, entry.category in ("combat", "victory", "defeat"), accent))
+                    outcome_rows.append((w_line, theme.INK_DARK if entry.category != "errata" else theme.SLATE_BLUE, entry.category in ("combat", "victory", "defeat"), accent))
             if state.last_rolls:
                 last = state.last_rolls[-1]
                 dice_str = " ".join(f"[{d}]" for d in last.dice)
                 mod_str = f"{last.modifier:+d}" if last.modifier else ""
                 roll_txt = f"Latest Roll: {dice_str}{mod_str} = {last.total} ({last.reason})"
                 for w_line in _wrap_lines(roll_txt, chars_per_line - 2):
-                    rows.append((w_line, theme.INK_MUTED, True, theme.CATEGORY_COLORS["dice"]))
+                    outcome_rows.append((w_line, theme.INK_MUTED, True, theme.CATEGORY_COLORS["dice"]))
+
+        if event_texture is not None:
+            desired_image_h = inner_w * 0.94 * 9 / 16
+            min_outcome_lines = min(len(outcome_rows), 3)
+            max_prompt_lines = max(
+                2,
+                int((content_h - desired_image_h - min_outcome_lines * line_h - 16) // line_h),
+            )
+            visible_prompt_rows = prompt_rows[:max_prompt_lines]
+            if len(prompt_rows) > max_prompt_lines:
+                visible_prompt_rows[-1] = ("...", theme.INK_MUTED, False, None)
+
+            prompt_y = cursor_y
+            for txt, color, is_bold, _bar_color in visible_prompt_rows:
+                arcade.draw_text(txt, inner_x, prompt_y - 1, color, 11, bold=is_bold, anchor_y="top")
+                prompt_y -= line_h
+            cursor_y = prompt_y - 8
+
+            image_height = min(
+                desired_image_h,
+                max(0.0, prompt_y - (text_floor_y + 8) - min_outcome_lines * line_h - 12),
+            )
+            if image_height > 0:
+                image_width = image_height * 16 / 9
+                image_left = inner_x + (inner_w - image_width) * 0.5
+                image_top = prompt_y - 6
+                arcade.draw_texture_rect(
+                    event_texture,
+                    arcade.LRBT(
+                        image_left,
+                        image_left + image_width,
+                        image_top - image_height,
+                        image_top,
+                    ),
+                )
+                cursor_y = image_top - image_height - 8
+            rows = outcome_rows
+        else:
+            rows = prompt_rows + outcome_rows
+
+        content_h = max(40.0, cursor_y - (text_floor_y + 8))
+        max_visible = max(3, int(content_h // line_h))
 
         max_scroll = max(0, len(rows) - max_visible)
         self.panel_scroll = max(0, min(self.panel_scroll, max_scroll))
@@ -392,7 +442,7 @@ class MainGameView(arcade.View):
 
         # Lower right split: Party Roster | Wrapped Chronicle Log
         card_x, card_y, _card_w, _card_h = self._upper_card_geom(w, h)
-        low_h = card_y - 18
+        low_h = min(card_y - 18, 160.0)
         if low_h > 70:
             half_w = (panel_w - 36) * 0.5
             # Party box
@@ -420,7 +470,7 @@ class MainGameView(arcade.View):
             arcade.draw_text("LOG (Click / L for all)", lx + 10, 12 + low_h - 16, theme.INK_DARK, 10, bold=True)
             max_chars = max(18, int((half_w - 22) / 5.7))
             ly = 12 + low_h - 30
-            for entry in reversed(state.log[-10:]):
+            for entry in reversed(state.log[-5:]):
                 if ly < 22:
                     break
                 color = theme.CATEGORY_COLORS.get(entry.category, theme.INK_MUTED)

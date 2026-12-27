@@ -7,7 +7,9 @@ from pathlib import Path
 
 import arcade
 
-from ..engine.hexgrid import HexMap, hex_center_pixel, parse_hex_id, pixel_to_hex
+from game_assets import ImageResourceCatalog
+
+from ..engine.hexgrid import HexMap, hex_center_pixel, pixel_to_hex
 from ..engine.state import GameState
 from . import theme
 
@@ -45,9 +47,16 @@ def _shared_edge_segment(a: str, b: str, radius: float) -> tuple[tuple[float, fl
 class HexMapRenderer:
     """Pre-batches static terrain & icon sprites; renders dynamic overlays and Prince token."""
 
-    def __init__(self, hex_map: HexMap, radius: float = HEX_RADIUS) -> None:
+    def __init__(
+        self,
+        hex_map: HexMap,
+        radius: float = HEX_RADIUS,
+        asset_root: Path | None = None,
+    ) -> None:
         self.hex_map = hex_map
         self.radius = radius
+        self.asset_root = (asset_root or _assets_root()).resolve()
+        self.image_resources = ImageResourceCatalog("barbarian_prince", self.asset_root)
         self.show_hex_ids = True
         self.show_rivers = True
         self.show_roads = True
@@ -63,25 +72,50 @@ class HexMapRenderer:
         self._build_static_layers()
 
     def _build_static_layers(self) -> None:
-        assets = _assets_root()
-        tile_textures: dict[str, arcade.Texture] = {}
+        assets = self.asset_root
+        texture_cache: dict[Path, arcade.Texture] = {}
+
+        def texture_for(path: Path | None) -> arcade.Texture | None:
+            if path is None:
+                return None
+            if path not in texture_cache:
+                texture_cache[path] = arcade.load_texture(str(path))
+            return texture_cache[path]
+
+        terrain_paths: dict[str, Path | None] = {}
         for terrain in ("farmland", "countryside", "forest", "hills", "mountains", "desert", "swamp"):
-            p = assets / "tiles" / f"{terrain}.png"
-            if p.exists():
-                tile_textures[terrain] = arcade.load_texture(str(p))
+            terrain_paths[terrain] = self.image_resources.resolve(
+                f"tile.terrain.{terrain}",
+                assets / "tiles" / f"{terrain}.png",
+            )
 
         icon_textures: dict[str, arcade.Texture] = {}
-        for icon in ("town", "castle", "temple", "ruins", "oasis", "prince_token", "cache"):
-            p = assets / "icons" / f"{icon}.png"
-            if p.exists():
-                icon_textures[icon] = arcade.load_texture(str(p))
+        icon_resource_keys = {
+            "town": "icon.site.town",
+            "castle": "icon.site.castle",
+            "temple": "icon.site.temple",
+            "ruins": "icon.site.ruins",
+            "oasis": "icon.feature.oasis",
+            "prince_token": "token.prince",
+            "cache": "icon.feature.cache",
+        }
+        for icon, resource_key in icon_resource_keys.items():
+            texture = texture_for(
+                self.image_resources.resolve(
+                    resource_key,
+                    assets / "icons" / f"{icon}.png",
+                )
+            )
+            if texture is not None:
+                icon_textures[icon] = texture
 
         self._cache_icon_tex = icon_textures.get("cache")
         tile_scale = (self.radius * 2.02) / 128.0
 
         for hid, info in self.hex_map.hexes.items():
             cx, cy = hex_center_pixel(hid, self.radius)
-            tex = tile_textures.get(info.terrain)
+            tile_path = self.image_resources.resolve(f"tile.hex.{hid}", terrain_paths.get(info.terrain))
+            tex = texture_for(tile_path)
             if tex:
                 sp = arcade.Sprite(tex, scale=tile_scale)
                 sp.center_x = cx
